@@ -10,6 +10,11 @@
 - [ ] 11/3 밤: 두 시나리오 + 사용자 테스트 통과
 
 ## 로그 (최신이 위)
+### 2026-10-23 (1일차, 저녁 추가)
+- 한 일: 훈련 키가 3종(카드 310L01 / 사업주 311L01 / 일학습병행)으로 나뉜 것을 코드·CLAUDE.md·.env.example에 반영. courses.py에 kind=card|employer 추가. 첫 커밋(76개 파일, 비밀 검사 통과)을 js-VEGA/naeil-ai-jindan main에 push.
+- 확인한 수치: check_keys --ping 실제 호출 3건 성공 — 212L01 <jobList> 492개, 310L01·311L01 응답 정상(scn_cnt 있음). 311L01은 310L01과 같은 파라미터로 호출했고 성공(추정이 맞았음).
+- 엔노이아 사용 가능 모델(사용자 보고): Claude Sonnet 5-5·5·4-6·4-5, Opus 5-5·5·4-6, Haiku 5-5·4-5, Fable 5-1.
+- 막힌 것: 없음. Vercel은 저장소가 비어 있어 폴더가 안 보였던 것(push로 해결).
 ### 2026-10-23 (1일차)
 - 한 일:
   - 폴더 정리: seed/ (읽기 전용 원본), CLAUDE.md, docs/ pipeline/ data/ eval/ web/ scripts/ logs/
