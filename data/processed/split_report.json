@@ -1,0 +1,17 @@
+{
+ "jobs": 492,
+ "no_file": [],
+ "no_execJob": [],
+ "short_dropped": 6,
+ "dup_dropped": 13,
+ "tasks": 3881,
+ "jobs_with_tasks": 492,
+ "tasks_per_job": {
+  "min": 1,
+  "median": 7,
+  "max": 33
+ },
+ "jobs_with_1_task": [
+  "K000000945"
+ ]
+}

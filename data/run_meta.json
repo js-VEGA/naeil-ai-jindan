@@ -1,0 +1,28 @@
+{
+ "runs": [
+  {
+   "name": "rescore82",
+   "at": "2026-10-23T16:28:54",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 246
+   },
+   "promptSha": "05e98f2fa675",
+   "repeats": 3,
+   "rubric": "seed/rubric/scoring_rubric.md + v02_rules.txt",
+   "temperature": "에이전트 기본값(미지정)",
+   "result": {
+    "n": 82,
+    "kappa_binary_vs_human": 0.619,
+    "agree_binary": 0.81,
+    "kappa_3class_vs_human": 0.39,
+    "kappa_vs_pilot_run1": 0.924,
+    "same3_binary": 0.951,
+    "same3_3class": 0.939,
+    "n_split": 5
+   }
+  }
+ ]
+}

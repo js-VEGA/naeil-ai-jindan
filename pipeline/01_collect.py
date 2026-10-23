@@ -4,7 +4,7 @@
 받는 것 (공식 명세 URL, seed/submission_v1/데이터활용명세_폼입력용.txt)
   A. 212L01 직업정보 목록                     → data/raw/212L01/list.xml, data/raw/job_list.json
   B. 직업마다 상세 4종 212D01·D02·D04·D05     → data/raw/212D0x/{jobCd}.xml
-  C. 212L50 직업사전 목록(전체 페이지)          → data/raw/212L50/page_0001.xml ..., data/raw/dict_list.json
+  C. 212L50 직업사전 목록(직업명 키워드 검색)   → data/raw/212L50/kw_{jobCd}.xml, data/raw/dict_list.json
   D. 492개 직업과 이름이 맞는 직업사전 항목만 212D50 상세 → data/raw/212D50/{dJobCd}_{dJobCdSeq}.xml
      (매칭 결과: data/raw/dict_match.json)
   ※ 212D07(업무활동)은 seed/data/activities_all.csv 에 이미 있어 다시 받지 않는다.
@@ -47,12 +47,15 @@ def p_detail(api: str, job_cd: str) -> dict:
     return {"returnType": "XML", "target": "JOBDTL", "jobGb": 1, "jobCd": job_cd, "dtlGb": int(api[-1])}
 
 
-# 212L50·212D50: 아직 실제 호출로 확인하지 않았다(추정). --probe 로 먼저 확인하고, 다르면 여기만 고친다.
+# 212L50: 공식 명세 표(사용자 제공, 2026-10-23)에 따른 값. target=dJobCD, srchType 필수,
+# srchType=K 이면 keyword 필수(직업명 키워드, 유사·관련 직업도 같이 나온다). display 최대 100.
+# 전체 목록을 한꺼번에 주는 방식은 없어서(검색 유형 중 하나를 꼭 골라야 함), 492개 직업명으로 하나씩 검색한다.
 DICT_PAGE_SIZE = 100
 
 
-def p_dict_list(page: int, size: int = DICT_PAGE_SIZE) -> dict:
-    return {"returnType": "XML", "target": "dJobCD", "startPage": page, "display": size}
+def p_dict_list(keyword: str, start: int = 1, size: int = DICT_PAGE_SIZE) -> dict:
+    return {"returnType": "XML", "target": "dJobCD", "srchType": "K", "keyword": keyword,
+            "startPage": start, "display": size}
 
 
 def p_dict_detail(d_cd: str, seq: str) -> dict:
@@ -163,49 +166,49 @@ class Collector:
                 log(f"[상세] {i}/{len(todo)} 완료, 남은 시간 약 {rate * (len(todo) - i) / 60:.0f}분")
         return len(todo)
 
-    # ── C. 직업사전 목록 ─────────────────────────────────────
-    def dict_list(self) -> list[dict]:
+    # ── C. 직업사전 목록 (직업명 키워드로 직업마다 1번 검색) ─────────
+    @staticmethod
+    def search_keyword(name: str) -> str:
+        """'웹개발자(웹 프로그래머)' → '웹개발자'. 괄호 앞 이름으로 검색한다(괄호째로 검색하면 결과가 비기 쉽다)."""
+        return re.sub(r"\s*\(.*$", "", name).strip() or name
+
+    def dict_list(self, jobs: list[dict], limit: int | None = None) -> list[dict]:
         out = RAW / "dict_list.json"
         if out.exists():
             return json.loads(out.read_text("utf-8"))
         folder = RAW / "212L50"
-        first = folder / "page_0001.xml"
+        todo = [j for j in jobs if not (folder / f"kw_{j['jobCd']}.xml").exists()]
+        if limit:
+            todo = todo[:limit]
+        log(f"[사전목록] 직업명 검색 남은 호출 {len(todo)}건 (전체 {len(jobs)}건)")
         if self.dry:
-            log(f"[사전목록] {'1쪽 있음' if first.exists() else '아직 없음'} → 전체 쪽수는 1쪽을 받은 뒤 알 수 있다")
             return []
-        if not first.exists():
-            save_atomic(first, self.get("212L50", work24.BASE_WK, p_dict_list(1)))
-        total = int(work24.text_of(check_xml(first.read_text("utf-8")), "total") or 0)
-        pages = -(-total // DICT_PAGE_SIZE)  # 올림 나눗셈
-        log(f"[사전목록] 총 {total}건, {pages}쪽 (쪽당 {DICT_PAGE_SIZE})")
-        for p in range(2, pages + 1):
-            f = folder / f"page_{p:04d}.xml"
-            if f.exists():
-                continue
+        for i, j in enumerate(todo, 1):
+            item = f"212L50/{j['jobCd']}"
             try:
-                save_atomic(f, self.get("212L50", work24.BASE_WK, p_dict_list(p)))
+                body = self.get("212L50", work24.BASE_WK, p_dict_list(self.search_keyword(j["jobNm"])))
+                save_atomic(folder / f"kw_{j['jobCd']}.xml", body)
+                self.clear_error(item)
             except (ApiError, ConnectionError) as e:
-                self.record_error(f"212L50/page{p}", e)
-            if p % 20 == 0:
-                log(f"[사전목록] {p}/{pages}쪽")
-        # 모든 쪽이 있어야 목록을 확정한다(빠진 쪽이 있으면 다음 실행 때 다시 받음)
-        missing = [p for p in range(1, pages + 1) if not (folder / f"page_{p:04d}.xml").exists()]
+                self.record_error(item, e)
+            if i % 25 == 0 or i == len(todo):
+                log(f"[사전목록] {i}/{len(todo)}")
+        missing = [j for j in jobs if not (folder / f"kw_{j['jobCd']}.xml").exists()]
         if missing:
-            log(f"[사전목록] 빠진 쪽 {len(missing)}개 → 다시 실행하면 이어서 받는다")
+            log(f"[사전목록] 빠진 직업 {len(missing)}개 → 다시 실행하면 이어서 받는다")
             return []
-        recs = []
-        for p in range(1, pages + 1):
-            root = check_xml((folder / f"page_{p:04d}.xml").read_text("utf-8"))
-            for el in root.iter():
-                kids = {c.tag: (c.text or "").strip() for c in el}
-                if "dJobCd" in kids and "dJobNm" in kids:
-                    recs.append({"dJobCd": kids["dJobCd"], "dJobCdSeq": kids.get("dJobCdSeq", ""), "dJobNm": kids["dJobNm"]})
-        uniq = {(r["dJobCd"], r["dJobCdSeq"]): r for r in recs}
-        log(f"[사전목록] 항목 {len(recs)}개 (중복 제거 {len(uniq)}개, 응답 총건수 {total})")
-        if len(uniq) < total * 0.95:
-            log("[사전목록] 경고: 받은 항목이 총건수보다 많이 적다. startPage 가 '쪽 번호'가 아니라 '시작 위치'일 수 있으니 --probe 결과 확인")
-        save_atomic(out, json.dumps(list(uniq.values()), ensure_ascii=False, indent=1))
-        return list(uniq.values())
+        recs = {}
+        for j in jobs:
+            root = check_xml((folder / f"kw_{j['jobCd']}.xml").read_text("utf-8"))
+            total = int(work24.text_of(root, "total") or 0)
+            if total > DICT_PAGE_SIZE:
+                log(f"  [참고] {j['jobNm']}: 검색 결과 {total}건 중 앞 {DICT_PAGE_SIZE}건만 사용")
+            for el in root.iter("dJobList"):
+                r = {k: work24.text_of(el, k) for k in ("dJobCd", "dJobCdSeq", "dJobNm")}
+                recs[(r["dJobCd"], r["dJobCdSeq"])] = r
+        log(f"[사전목록] 고유 사전 항목 {len(recs)}개")
+        save_atomic(out, json.dumps(list(recs.values()), ensure_ascii=False, indent=1))
+        return list(recs.values())
 
     # ── D. 직업사전 상세 (이름이 맞는 항목만) ─────────────────
     def dict_details(self, jobs: list[dict], dict_recs: list[dict], limit: int | None):
@@ -256,33 +259,27 @@ def match_dict(jobs: list[dict], dict_recs: list[dict]) -> dict:
 
 
 def probe(c: Collector):
-    """각 API를 1번씩만 불러 응답을 data/raw/_probe/ 에 저장하고, 주요 태그가 있는지 보고한다."""
+    """각 API를 1번씩만 불러 응답을 data/raw/_probe/ 에 저장하고 요약을 로그에 남긴다."""
     d = RAW / "_probe"
-    jobs = c.job_list()  # 목록은 어차피 필요하므로 정식 저장
-    cd = next((j["jobCd"] for j in jobs if j["jobNm"] == "사회복지사"), jobs[0]["jobCd"])
-    checks = [(api, p_detail(api, cd), "jobCd") for api in DETAILS]
-    checks += [("212L50", p_dict_list(1, 5), "dJobCd"), ("212L50", p_dict_list(2, 5), "dJobCd")]
-    first_codes = {}
-    for idx, (api, params, tag) in enumerate(checks):
-        name = f"{api}_{idx}"
+    jobs = c.job_list()
+    nm = next((j for j in jobs if j["jobNm"] == "사회복지사"), jobs[0])
+    cd = nm["jobCd"]
+    checks = [(api, p_detail(api, cd), "jobCd", f"{api}.xml") for api in DETAILS]
+    checks.append(("212L50", p_dict_list(c.search_keyword(nm["jobNm"]), 1, 5), "dJobCd", "212L50.xml"))
+    for api, params, tag, fname in checks:
         try:
             body = c.get(api, work24.BASE_WK, params)
-            save_atomic(d / f"{name}.xml", body)
+            save_atomic(d / fname, body)
             root = check_xml(body)
             vals = [(e.text or "").strip() for e in root.iter(tag)]
             log(f"[probe] {api} {safe_params(params)} → 성공, <{tag}> {len(vals)}개, 최상위 <{root.tag}>, total={work24.text_of(root, 'total') or '-'}")
-            if api == "212L50":
-                first_codes[params["startPage"]] = vals
         except (ApiError, ConnectionError) as e:
             log(f"[probe] {api} {safe_params(params)} → 실패: {e}")
-    if len(first_codes) == 2:
-        same = set(first_codes[1]) & set(first_codes[2])
-        log(f"[probe] 212L50 1쪽과 2쪽 겹치는 코드 {len(same)}개 → {'startPage는 쪽 번호로 보임' if not same else 'startPage가 시작 위치일 수 있음(겹침)'}")
-    # 사전 상세는 1쪽 첫 항목으로 1번
-    p1 = d / "212L50_4.xml"
-    if p1.exists():
-        root = check_xml(p1.read_text("utf-8"))
-        el = next((e for e in root.iter() if any(ch.tag == "dJobCd" for ch in e)), None)
+    # 212D50: 사전 목록의 첫 항목으로 1번. 파라미터는 공식 표를 아직 못 받아 추정(target=dJobDTL, dJobCd, dJobCdSeq)
+    f = d / "212L50.xml"
+    if f.exists():
+        root = check_xml(f.read_text("utf-8"))
+        el = next(iter(root.iter("dJobList")), None)
         if el is not None:
             dcd, seq = work24.text_of(el, "dJobCd"), work24.text_of(el, "dJobCdSeq")
             try:
@@ -292,6 +289,8 @@ def probe(c: Collector):
                 log(f"[probe] 212D50 → 성공, 최상위 <{root.tag}>, 직무개요 있음={bool(work24.text_of(root, 'workSum'))}, 수행직무 있음={bool(work24.text_of(root, 'doWork'))}")
             except (ApiError, ConnectionError) as e:
                 log(f"[probe] 212D50 → 실패: {e}")
+        else:
+            log("[probe] 212L50 결과가 비어 있어 212D50은 건너뜀. data/raw/_probe/212L50.xml 확인")
     log(f"[probe] 끝. 호출 {c.calls}회. 응답 원문: data/raw/_probe/")
 
 
@@ -317,7 +316,7 @@ def main():
         if a.stage in ("detail", "all"):
             c.details(jobs, a.limit)
         if a.stage in ("dict", "all"):
-            recs = c.dict_list()
+            recs = c.dict_list(jobs, a.limit)
             if recs:
                 c.dict_details(jobs, recs, a.limit)
     except KeyboardInterrupt:
