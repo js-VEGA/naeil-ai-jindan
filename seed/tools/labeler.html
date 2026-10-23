@@ -1,0 +1,337 @@
+<title>과업 노출도 라벨러</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --surface-2:#f6f8f7; --ink:#15201d; --muted:#5b6964; --line:#d7dedb;
+  --accent:#1d6a86; --accent-ink:#ffffff; --focus:#1d6a86;
+  --e0:#5f6b76; --e0-bg:#eceff2; --e1:#b4461b; --e1-bg:#fbeee7; --e2:#6d3fc4; --e2-bg:#f1ebfb;
+  --done:#2f7d5b; --warn:#a86a00;
+  --font:"IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#101614; --surface:#18211e; --surface-2:#1e2925; --ink:#e7eeeb; --muted:#9aaaa4; --line:#2c3a35;
+    --accent:#5fb3cf; --accent-ink:#0c1512; --focus:#5fb3cf;
+    --e0:#a9b4bf; --e0-bg:#232c33; --e1:#f0935f; --e1-bg:#3a241a; --e2:#b79bf0; --e2-bg:#2a2140;
+    --done:#62c296; --warn:#e0a53b;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#101614; --surface:#18211e; --surface-2:#1e2925; --ink:#e7eeeb; --muted:#9aaaa4; --line:#2c3a35;
+  --accent:#5fb3cf; --accent-ink:#0c1512; --focus:#5fb3cf;
+  --e0:#a9b4bf; --e0-bg:#232c33; --e1:#f0935f; --e1-bg:#3a241a; --e2:#b79bf0; --e2-bg:#2a2140;
+  --done:#62c296; --warn:#e0a53b;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg); color:var(--ink); font-family:var(--font); font-size:15px; line-height:1.55;}
+.wrap{max-width:860px; margin:0 auto; padding:20px 16px 48px; display:flex; flex-direction:column; gap:16px;}
+header.top{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 16px;}
+h1{font-size:19px; font-weight:700; margin:0; letter-spacing:-0.01em;}
+.sub{color:var(--muted); font-size:13px;}
+.status{font-family:var(--mono); font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px;}
+.dot{width:8px; height:8px; border-radius:50%; background:var(--muted);}
+.dot.ok{background:var(--done)} .dot.local{background:var(--warn)}
+.progress{display:flex; flex-direction:column; gap:6px;}
+.bar{height:6px; background:var(--line); border-radius:3px; overflow:hidden;}
+.bar > i{display:block; height:100%; width:0; background:var(--accent); transition:width .25s ease;}
+.count{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums;}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:22px 22px 20px; display:flex; flex-direction:column; gap:18px;}
+.meta{display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+.chip{font-size:12.5px; font-weight:600; padding:3px 10px; border-radius:999px; background:var(--surface-2); border:1px solid var(--line);}
+.tid{font-family:var(--mono); font-size:12px; color:var(--muted);}
+.task{font-size:20px; font-weight:500; line-height:1.6; margin:0; text-wrap:pretty;}
+.q{font-size:12.5px; font-weight:600; color:var(--muted); letter-spacing:.04em; margin:0 0 8px;}
+.choices{display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+.roles{display:grid; grid-template-columns:repeat(2,1fr); gap:10px;}
+button{font-family:inherit; color:inherit; cursor:pointer;}
+.opt{display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; padding:14px 14px 12px; border-radius:10px; border:1.5px solid var(--line); background:var(--surface-2); min-height:92px; transition:border-color .12s, background .12s;}
+.opt:hover{border-color:var(--muted);}
+.opt:focus-visible, .nav button:focus-visible, .dots button:focus-visible, .ghost:focus-visible, textarea:focus-visible{outline:2px solid var(--focus); outline-offset:2px;}
+.opt .k{font-family:var(--mono); font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:4px; padding:0 5px;}
+.opt .t{font-size:17px; font-weight:700; display:flex; gap:8px; align-items:center;}
+.opt .d{font-size:12.5px; color:var(--muted); line-height:1.45;}
+.opt[data-v="E0"].on{border-color:var(--e0); background:var(--e0-bg);} .opt[data-v="E0"] .t{color:var(--e0)}
+.opt[data-v="E1"].on{border-color:var(--e1); background:var(--e1-bg);} .opt[data-v="E1"] .t{color:var(--e1)}
+.opt[data-v="E2"].on{border-color:var(--e2); background:var(--e2-bg);} .opt[data-v="E2"] .t{color:var(--e2)}
+.roles .opt{min-height:70px;}
+.roles .opt.on{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 10%, var(--surface-2));}
+.rolebox[hidden]{display:none}
+.extra{display:flex; flex-wrap:wrap; gap:10px; align-items:center;}
+.ghost{background:transparent; border:1px solid var(--line); border-radius:8px; padding:7px 12px; font-size:13px;}
+.ghost.on{border-color:var(--warn); color:var(--warn); font-weight:600;}
+textarea{width:100%; min-height:56px; resize:vertical; font-family:inherit; font-size:14px; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:8px; padding:8px 10px;}
+.nav{display:flex; justify-content:space-between; gap:10px;}
+.nav button{border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:9px 16px; font-size:14px;}
+.nav button.primary{background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600;}
+.nav button:disabled{opacity:.4; cursor:default;}
+details.help{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:0 18px;}
+details.help summary{cursor:pointer; padding:14px 0; font-weight:600; font-size:14px;}
+details.help .body{padding:0 0 16px; display:flex; flex-direction:column; gap:10px; font-size:13.5px;}
+details.help table{border-collapse:collapse; width:100%; font-size:13px;}
+details.help td, details.help th{border-top:1px solid var(--line); padding:7px 8px; text-align:left; vertical-align:top;}
+details.help th{white-space:nowrap;}
+.tablewrap{overflow-x:auto;}
+.dots{display:flex; flex-wrap:wrap; gap:5px;}
+.dots button{width:22px; height:22px; border-radius:5px; border:1px solid var(--line); background:var(--surface); font-family:var(--mono); font-size:10px; color:var(--muted); padding:0;}
+.dots button.E0{background:var(--e0-bg); border-color:var(--e0); color:var(--e0);}
+.dots button.E1{background:var(--e1-bg); border-color:var(--e1); color:var(--e1);}
+.dots button.E2{background:var(--e2-bg); border-color:var(--e2); color:var(--e2);}
+.dots button.part{border-style:dashed;}
+.dots button.cur{outline:2px solid var(--ink); outline-offset:1px;}
+.jobrow{display:flex; flex-direction:column; gap:4px;}
+.jobrow span{font-size:12px; color:var(--muted);}
+.map{display:flex; flex-direction:column; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 18px;}
+.map h2{font-size:14px; margin:0;}
+.keys{font-size:12.5px; color:var(--muted);}
+.keys kbd{font-family:var(--mono); font-size:11px; border:1px solid var(--line); border-radius:4px; padding:0 5px; background:var(--surface);}
+.done-panel{background:var(--surface); border:1.5px solid var(--done); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:10px;}
+.done-panel h2{margin:0; font-size:18px; color:var(--done);}
+.toast{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:8px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none;}
+.toast.show{opacity:1;}
+@media (max-width:560px){
+  .choices{grid-template-columns:1fr;}
+  .opt{min-height:0;}
+  .task{font-size:18px;}
+}
+@media (prefers-reduced-motion: reduce){ *{transition:none!important;} }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>과업 노출도 라벨러</h1>
+      <div class="sub">고용24 직업정보 · 파일럿 12개 직업 · 루브릭 v0.1</div>
+    </div>
+    <div class="status" id="status"><span class="dot" id="sdot"></span><span id="stext">저장소 연결 중</span></div>
+  </header>
+
+  <div class="progress" aria-live="polite">
+    <div class="bar"><i id="bar"></i></div>
+    <div class="count"><span id="cnt">0 / 0 완료</span><span id="pos">1번째 과업</span></div>
+  </div>
+
+  <div id="done" class="done-panel" hidden>
+    <h2>82개 과업 라벨링을 마쳤습니다</h2>
+    <div>결과는 자동으로 저장됐습니다. 대화창에서 Claude에게 "라벨링 끝"이라고 알려주세요. 아래 점을 눌러 수정할 수도 있습니다.</div>
+    <div class="extra"><button class="ghost" id="copycsv" type="button">결과를 CSV로 복사</button></div>
+  </div>
+
+  <section class="card" id="card">
+    <div class="meta"><span class="chip" id="job"></span><span class="tid" id="tid"></span></div>
+    <p class="task" id="task"></p>
+
+    <div>
+      <p class="q">① 같은 품질로 이 과업 시간을 절반 이상 줄일 수 있나?</p>
+      <div class="choices" id="choices">
+        <button type="button" class="opt" data-v="E0" id="opt-e0"><span class="t">E0 <span class="k">1</span></span><span class="d">못 줄인다. 몸으로 하는 일, 현장 판단, 대면 돌봄, 법적 책임이 핵심</span></button>
+        <button type="button" class="opt" data-v="E1" id="opt-e1"><span class="t">E1 <span class="k">2</span></span><span class="d">챗GPT 같은 LLM만으로 가능. 글·말을 읽고 쓰는 일</span></button>
+        <button type="button" class="opt" data-v="E2" id="opt-e2"><span class="t">E2 <span class="k">3</span></span><span class="d">LLM에 다른 도구(검색, 엑셀, 이미지 인식, 업무 시스템)를 붙이면 가능</span></button>
+      </div>
+    </div>
+
+    <div class="rolebox" id="rolebox" hidden>
+      <p class="q">② AI가 들어오면 이 과업은?</p>
+      <div class="roles">
+        <button type="button" class="opt" data-r="대체형" id="opt-sub"><span class="t">대체형 <span class="k">A</span></span><span class="d">AI가 대부분 하고 사람은 검수만</span></button>
+        <button type="button" class="opt" data-r="보조형" id="opt-aug"><span class="t">보조형 <span class="k">S</span></span><span class="d">사람이 주도하고 AI는 초안·검색·계산을 도움</span></button>
+      </div>
+    </div>
+
+    <div class="extra">
+      <button type="button" class="ghost" id="unsure">애매함 표시 <span class="k" style="font-family:var(--mono);font-size:11px">U</span></button>
+      <button type="button" class="ghost" id="memobtn">메모 추가</button>
+    </div>
+    <textarea id="memo" placeholder="판단이 애매했던 이유를 짧게 (선택)" hidden></textarea>
+
+    <div class="nav">
+      <button type="button" id="prev">← 이전</button>
+      <button type="button" id="next" class="primary">다음 →</button>
+    </div>
+    <div class="keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 라벨 · <kbd>A</kbd><kbd>S</kbd> 대체/보조 · <kbd>U</kbd> 애매함 · <kbd>←</kbd><kbd>→</kbd> 이동. 라벨과 유형을 고르면 다음 과업으로 넘어갑니다.</div>
+  </section>
+
+  <details class="help" id="help">
+    <summary>판단 기준 다시 보기</summary>
+    <div class="body">
+      <div>기준은 하나입니다. <b>같은 품질을 유지하면서 이 과업에 드는 시간을 절반 이상 줄일 수 있는가.</b> 직업이 사라지는지를 묻는 게 아닙니다.</div>
+      <div class="tablewrap"><table>
+        <tr><th>E0</th><td>LLM이나 LLM 기반 도구를 써도 절반 이상 줄일 수 없음</td><td>용접 부위를 가열해 접합한다 / 목욕을 돕는다</td></tr>
+        <tr><th>E1</th><td>텍스트를 읽고 쓰는 LLM 단독으로 가능</td><td>상담 기록을 요약한다 / 문서를 번역한다</td></tr>
+        <tr><th>E2</th><td>LLM에 검색·표 계산·이미지 인식·시스템 연동 같은 도구를 붙이면 가능 (지금 없어도 합리적으로 만들 수 있으면 포함)</td><td>전표를 계정과목별로 분류해 장부에 반영한다</td></tr>
+      </table></div>
+      <div>• 과업 문장만 보고 판단합니다. "사무직은 위험하다" 같은 통념은 무시하세요.<br>• 몸으로 하는 부분과 정보 처리 부분이 섞이면 <b>시간이 더 드는 쪽</b>으로 판단합니다.<br>• 서명, 최종 판정, 신체 접촉처럼 법·윤리상 사람이 해야 하는 일은 E0 쪽입니다.<br>• 확신이 없으면 고른 뒤 <b>애매함</b>을 켜세요. 억지로 확신할 필요 없습니다.<br>• 과업이 아니라 역할 설명 같은 문장("특정 분야를 담당하기도 한다")이면 E0를 고르고 메모에 "과업 아님"이라고 적어주세요.</div>
+    </div>
+  </details>
+
+  <section class="map">
+    <h2>전체 과업</h2>
+    <div id="dots" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const TASKS = [{"id": "K000007487-01", "job": "회계사무원", "task": "발생한 거래 즉 자산, 부채, 자본의 증감 및 손익의 발생에 따라 차변계정과목과 대변계정과목을 나눈다."}, {"id": "K000007487-02", "job": "회계사무원", "task": "이를 장부에 옮겨 적으며 숫자 또는 계산이 정확한지 확인하고 정산한다."}, {"id": "K000007487-03", "job": "회계사무원", "task": "기업이 일정기간 동안 사업을 계획하고 실행해온 과정에서 발생한 오류나 문제점을 찾는다."}, {"id": "K000007487-04", "job": "회계사무원", "task": "세무서에 세금을 납부하거나 주주들에게 회사의 이익을 돌려주는 등의 업무를 위해 장부를 정리하고 결산서를 작성한다."}, {"id": "K000007487-05", "job": "회계사무원", "task": "대차대조표, 손익계산서 등의 재무제표 분석으로 기업의 경영성과 및 재무상태를 판단하고 그 적부를 진단한다."}, {"id": "K000007487-06", "job": "회계사무원", "task": "기업의 수익성, 유동성, 생산성, 성장성 등을 파악하여 자금조달결정, 투자결정, 배당결정의 기초자료를 제공한다."}, {"id": "K000007487-07", "job": "회계사무원", "task": "세법에서 규정하고 있는 각종 세금과 관련된 과표와 세액을 계산·신고하고 납부한다."}, {"id": "K000007487-08", "job": "회계사무원", "task": "고객과 회계 및 세무와 관련하여 상담한다."}, {"id": "K000007451-01", "job": "텔레마케터", "task": "판매하려는 상품이나 서비스에 대한 지식과 상담기법을 습득한다."}, {"id": "K000007451-02", "job": "텔레마케터", "task": "컴퓨터나 전화번호부를 이용하여 대상 소비자 리스트를 작성한다."}, {"id": "K000007451-03", "job": "텔레마케터", "task": "소비자들에게 전화나 이메일을 이용하여 상품 및 서비스에 대한 장점과 효과를 설명한다."}, {"id": "K000007451-04", "job": "텔레마케터", "task": "제품이나 서비스 구매를 원하는 소비자의 구매요구를 접수한다."}, {"id": "K000007451-05", "job": "텔레마케터", "task": "기간별 판매현황을 작성하고 소비자 불만 사항을 기록하여 보고한다."}, {"id": "K000000824-01", "job": "번역가", "task": "번역할 내용을 파악한다."}, {"id": "K000000824-02", "job": "번역가", "task": "번역 완료시점 등 번역관련 사항을 의뢰자와 협의한다."}, {"id": "K000000824-03", "job": "번역가", "task": "번역에 필요한 용어, 문화적 배경 등을 번역에 필요한 내용을 수집한다."}, {"id": "K000000824-04", "job": "번역가", "task": "원문을 연구하여 본래의 사상과 감정을 그대로 살려 해석문을 쓴다."}, {"id": "K000000824-05", "job": "번역가", "task": "번역에 대해 감수를 받는다."}, {"id": "K000000824-06", "job": "번역가", "task": "원문과의 대조를 통해 누락되거나 잘못 번역된 부분이 없는지 확인한다."}, {"id": "K000000824-07", "job": "번역가", "task": "번역된 내용에 대한 수정·보완하고 교정작업을 거쳐 최종 번역을 완성한다."}, {"id": "K000001106-01", "job": "웹개발자(웹 프로그래머)", "task": "웹상에 올릴 자료의 성격과 형태에 대한 요구를 파악하고 분석한다."}, {"id": "K000001106-02", "job": "웹개발자(웹 프로그래머)", "task": "프로그래밍언어(Php, Asp, Java, Jsp 등)를 이용하여 프로그램을 코딩한다."}, {"id": "K000001106-03", "job": "웹개발자(웹 프로그래머)", "task": "웹상에서 테스트한 후 문제점을 확인하고 수정한다."}, {"id": "K000001106-04", "job": "웹개발자(웹 프로그래머)", "task": "기존에 개발된 프로그램을 유지 및 보수한다."}, {"id": "K000001106-05", "job": "웹개발자(웹 프로그래머)", "task": "웹디자이너와 업무를 협의한다."}, {"id": "K000007478-01", "job": "비서", "task": "상사의 일정을 계획하고, 외부에서 걸려오는 전화를 신속히 판단하여 적절한 조치를 취하거나 다른 담당자에게 연결하며, 상사가 최적의 조건에서 업무를 수행할 수 있도록 보좌한다."}, {"id": "K000007478-02", "job": "비서", "task": "상사의 일정관리, 문서작성 및 각종 자료정리, 대내외 행사준비, 관련기관과의 연락사항 전달, 사무실 정리정돈, 전화수신, 발신담당, 내방객 접대, 외부심부름, 자료복사 등 조력업무를 수행한다."}, {"id": "K000007478-03", "job": "비서", "task": "우편물이나 서류 보관, 각종 자료의 정리 및 문서 작성, 전화 응답, 회의 소집 연락, 외부손님 내왕 시 차 접대 등의 업무를 수행한다."}, {"id": "K000007478-04", "job": "비서", "task": "외부에서 걸려오는 많은 전화를 신속히 판단하여 적절히 조치를 취하거나 다른 담당자에게 연결한다."}, {"id": "K000007478-05", "job": "비서", "task": "필요한 자료를 추출, 기록, 정리, 분류하고 브리핑하기도 한다."}, {"id": "K000000937-01", "job": "신문기자", "task": "주요 현안을 처리하는 정치현장, 범죄·화재 및 교통 사고현장, 체육경기장 및 각종 전시회 등 국민의 관심을 불러일으킬 수 있는 사건 및 사고 현장을 찾아 원인·진행과정 및 결과 등을 취재한다."}, {"id": "K000000937-02", "job": "신문기자", "task": "관찰, 면담, 조사 등을 통해 사건·사고에 관련된 자료를 수집한다."}, {"id": "K000000937-03", "job": "신문기자", "task": "수집한 정보를 토대로 사건의 주요내용을 분석·정리하고, 입증된 기사내용을 편집형태와 기준에 따라 기사를 작성한다."}, {"id": "K000000937-04", "job": "신문기자", "task": "신속한 기사제공을 위하여 작성된 기사를 편집실로 전송한다."}, {"id": "K000000937-05", "job": "신문기자", "task": "지방 관할지역의 기사취재를 전문으로 담당하기도 하며 외국으로 파견되기도 한다."}, {"id": "K000000937-06", "job": "신문기자", "task": "의료, 정보통신, 환경, 과학기술, 기상 등의 특정분야를 전문으로 담당하기도 한다."}, {"id": "K000000937-07", "job": "신문기자", "task": "어떠한 현상 혹은 기사에 대해 전문적 지식을 토대로 개인, 기관 혹은 기업의 입장을 밝히고 해설하기도 한다."}, {"id": "K000000857-01", "job": "사회복지사", "task": "상담을 통해 사회복지 대상자의 욕구, 개선점, 보유 자원과 대상자 가족의 지원, 재정적인 문제 등에 대해 사정한다."}, {"id": "K000000857-02", "job": "사회복지사", "task": "행정적, 재정적, 심리적, 사회적으로 지원해야 할 점을 파악하고 우선순위를 정한다."}, {"id": "K000000857-03", "job": "사회복지사", "task": "심리 안정, 교육 및 훈련, 정서순화, 대인관계기술 습득, 건강유지 등 다양한 프로그램을 개발·기획하고 실시한다."}, {"id": "K000000857-04", "job": "사회복지사", "task": "후원자나 자원봉사자를 모집하고 사회복지대상자에 대한 사회적 편견을 제거하기 위한 활동을 한다."}, {"id": "K000000857-05", "job": "사회복지사", "task": "프로그램이나 기관에 대해 지역사회 사업장을 중심으로 홍보한다."}, {"id": "K000000857-06", "job": "사회복지사", "task": "프로그램 및 각종 사회복지 활동 이후 그 결과에 대해 평가하고 개선책을 모색한다."}, {"id": "K000000857-07", "job": "사회복지사", "task": "직업재활이나 취업을 위해 사업장을 개발하고 고용지원을 한다."}, {"id": "K000000857-08", "job": "사회복지사", "task": "사회복지 대상자 가족을 대상으로 스트레스 감소, 환자 이해, 가정내 지원 등에 대해 상담하고 프로그램을 운영한다."}, {"id": "K000000857-09", "job": "사회복지사", "task": "수행업무에 대한 보고서를 작성하고 관련 행정업무를 수행한다."}, {"id": "K000007558-01", "job": "초등학교교사", "task": "도덕, 국어, 사회, 수학, 자연, 영어, 체육, 음악, 미술 및 실과 등의 초등교과목에 대한 학습지도안을 작성한다."}, {"id": "K000007558-02", "job": "초등학교교사", "task": "수업자료를 개발하고 준비한다. 출석을 확인하고 교과서 및 시청각자료를 활용하여 수업을 진행한다."}, {"id": "K000007558-03", "job": "초등학교교사", "task": "교과목에 따라 다양한 실험·실습을 하거나 현장견학 및 야외수업을 한다."}, {"id": "K000007558-04", "job": "초등학교교사", "task": "과제를 내주고 결과를 검토 및 지도한다."}, {"id": "K000007558-05", "job": "초등학교교사", "task": "수행평가, 진단평가, 행동평가 등 다양한 방법으로 학생들을 평가하고 생활기록부를 작성한다."}, {"id": "K000007558-06", "job": "초등학교교사", "task": "학급의 훈육을 담당하며 교내외 생활을 지도한다."}, {"id": "K000007558-07", "job": "초등학교교사", "task": "교실청소 및 환경정리를 지도·감독한다."}, {"id": "K000007558-08", "job": "초등학교교사", "task": "보건 및 체육검사를 실시하여 건강기록부를 작성한다."}, {"id": "K000007558-09", "job": "초등학교교사", "task": "학생들의 학업 및 학교생활에 관한 문제, 가정생활, 교우관계 등에 대해 학부모와 상담한다."}, {"id": "K000007558-10", "job": "초등학교교사", "task": "전·입학 및 금전취급 사무를 처리한다."}, {"id": "K000007558-11", "job": "초등학교교사", "task": "학교 교육과정의 편성 및 운영에 참여하고 교직원회의에 참석하는 등 학교업무를 수행한다."}, {"id": "K000007558-12", "job": "초등학교교사", "task": "교내 클럽활동, 특별활동 및 각종 학교행사를 준비·지도한다."}, {"id": "K000007558-13", "job": "초등학교교사", "task": "학급경영록, 수행평가종합기록부 등 각종 장부 및 공문서 등을 기록·처리한다."}, {"id": "K000007494-01", "job": "간호사", "task": "의사의 치료를 돕고, 의사의 처방에 따라 치료를 행하며, 의사 부재시 비상조치를 취한다."}, {"id": "K000007494-02", "job": "간호사", "task": "환자의 상태를 점검하기 위해 체온, 맥박, 혈압 등을 측정하며, 병실 및 침대를 준비하고 환부를 씻거나 장비를 소독한다."}, {"id": "K000007494-03", "job": "간호사", "task": "수술 또는 분만시술 중인 의사 및 해당환자를 돕고, 간호활동에 관한 기록을 수집하여 관련 문제에 대해 조언하기도 한다."}, {"id": "K000007494-04", "job": "간호사", "task": "학교 등에서 학생들의 건강에 관한 계획을 수립하고 학교의 보건활동을 수행하기도 한다."}, {"id": "K000000850-01", "job": "요양보호사 및 간병인", "task": "거동이 불편한 환자나 노인, 장애인을 대상으로 목욕하기, 옷입히기, 식사 돕기, 약물 투여 돕기, 배설 활동 보조하기 등의 서비스를 수행한다."}, {"id": "K000000850-02", "job": "요양보호사 및 간병인", "task": "환자의 체위를 변경시키고 운동을 보조한다."}, {"id": "K000000850-03", "job": "요양보호사 및 간병인", "task": "간병대상인의 주거환경을 청소하고 병실청소 및 침대시트 교체, 습도조절 등 주변 위생을 관리한다."}, {"id": "K000000850-04", "job": "요양보호사 및 간병인", "task": "의사 및 간호사의 지시에 따라 체온, 맥박 및 호흡수를 측정하여 기록하며, 환자의 상태를 관찰하여 보고한다."}, {"id": "K000000850-05", "job": "요양보호사 및 간병인", "task": "관장, 알콜마찰, 찜질 등을 시술하고, 간단한 재활훈련(산책, 병원동행, 보행훈련 등)을 수행한다."}, {"id": "K000000850-06", "job": "요양보호사 및 간병인", "task": "살균제, 소독기구 등을 사용하여 의료기구, 물품 등을 소독 및 살균한다."}, {"id": "K000000850-07", "job": "요양보호사 및 간병인", "task": "식음상태, 배설상태 등을 기록한다."}, {"id": "K000001055-01", "job": "용접원(용접기조작원)", "task": "명세치수 및 작업절차를 결정하기 위하여 도면 또는 작업지시서를 검토한다."}, {"id": "K000001055-02", "job": "용접원(용접기조작원)", "task": "용접부위를 손질하여 이물질을 제거하고 용접점이나 절단선을 표시한다."}, {"id": "K000001055-03", "job": "용접원(용접기조작원)", "task": "용접물의 재료, 두께, 형태 등을 파악하고 적합하게 용접장비를 조정한다."}, {"id": "K000001055-04", "job": "용접원(용접기조작원)", "task": "공작물을 위치시키고 적절한 전극, 용접봉, 토치팁 및 기타 필요한 공구를 사용하여 접합부나 이음매를 용접하거나 절단선을 따라 절단한다."}, {"id": "K000001055-05", "job": "용접원(용접기조작원)", "task": "완성된 접합체의 비드 크기, 침투력 및 기타특성을 명세서와 비교·검사한다."}, {"id": "K000001055-06", "job": "용접원(용접기조작원)", "task": "철솔, 그라인더 및 화공약품을 사용하여 용접부위를 손질한다."}, {"id": "K000001150-01", "job": "시설 및 특수 경비원", "task": "보안감지기기의 경보(도둑의 침입, 화재, 가스누출, 보안기기의 사용미숙, 자체고장 신호 등)을 받은 보안관제원의 대처지시에 따라 현장에 출동한다."}, {"id": "K000001150-02", "job": "시설 및 특수 경비원", "task": "보안이상 상황을 파악하고 사고확대방지, 재발방지, 원상복구 등의 조치를 취한다."}, {"id": "K000001150-03", "job": "시설 및 특수 경비원", "task": "보안경보를 해제하고 조치 결과를 관제실에 보고한다."}, {"id": "K000001150-04", "job": "시설 및 특수 경비원", "task": "보안대상의 내·외부를 점검하여 안전을 확인하고 도난, 화재 등에 의한 피해를 예방한다."}, {"id": "K000001150-05", "job": "시설 및 특수 경비원", "task": "관할지역을 정기적으로 순찰하고, 보안감지기기의 작동상태를 점검하여 이상 유무를 기록한다."}, {"id": "K000001150-06", "job": "시설 및 특수 경비원", "task": "설치된 보안감지기기의 작동 및 운영방법을 고객에게 설명하기도 한다."}];
+const N = TASKS.length;
+const LS_KEY = "work24-labeler-v1";
+let labels = {};          // task_id -> {label, role, unsure, memo}
+let idx = 0;
+let db = null;
+let saving = Promise.resolve();
+
+function lsLoad(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||"{}"); }catch(e){ return {}; } }
+function lsSave(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(labels)); }catch(e){} }
+
+const $ = id => document.getElementById(id);
+function complete(r){ return r && r.label && (r.label === "E0" || r.role); }
+function doneCount(){ return TASKS.filter(t => complete(labels[t.id])).length; }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1400); }
+
+function setStatus(kind, text){ $("sdot").className = "dot " + kind; $("stext").textContent = text; }
+
+async function persist(id){
+  lsSave();
+  if(!db) return;
+  const r = labels[id] || {};
+  const body = {task_id:id, label:r.label||"", role:r.role||"", unsure:!!r.unsure, memo:r.memo||"", at:new Date().toISOString()};
+  saving = saving.then(async () => {
+    try{ await db.doc("labels/" + id).set(body); setStatus("ok","자동 저장됨"); }
+    catch(e){ setStatus("local","이 브라우저에만 저장됨"); }
+  });
+}
+
+function renderDots(){
+  const box = $("dots"); box.textContent = "";
+  let cur = null, row = null, wrap = null;
+  TASKS.forEach((t, i) => {
+    if(t.job !== cur){
+      cur = t.job; row = document.createElement("div"); row.className="jobrow";
+      const s = document.createElement("span"); s.textContent = t.job; row.appendChild(s);
+      wrap = document.createElement("div"); wrap.className="dots"; row.appendChild(wrap); box.appendChild(row);
+    }
+    const b = document.createElement("button"); b.type="button";
+    const r = labels[t.id];
+    b.textContent = String(i+1);
+    b.title = t.task;
+    if(r && r.label){ b.classList.add(r.label); if(!complete(r)) b.classList.add("part"); }
+    if(i === idx) b.classList.add("cur");
+    b.setAttribute("aria-label", `${i+1}번 과업${r&&r.label?" ("+r.label+")":""}`);
+    b.addEventListener("click", () => go(i));
+    wrap.appendChild(b);
+  });
+}
+
+function render(){
+  const t = TASKS[idx], r = labels[t.id] || {};
+  $("job").textContent = t.job;
+  $("tid").textContent = t.id;
+  $("task").textContent = t.task;
+  document.querySelectorAll("#choices .opt").forEach(b => b.classList.toggle("on", b.dataset.v === r.label));
+  const needRole = r.label === "E1" || r.label === "E2";
+  $("rolebox").hidden = !needRole;
+  document.querySelectorAll(".roles .opt").forEach(b => b.classList.toggle("on", b.dataset.r === r.role));
+  $("unsure").classList.toggle("on", !!r.unsure);
+  $("memo").value = r.memo || "";
+  $("memo").hidden = !(r.memo) && !$("memo").dataset.open;
+  $("prev").disabled = idx === 0;
+  $("next").textContent = idx === N-1 ? "마지막 과업" : "다음 →";
+  $("next").disabled = idx === N-1;
+  const d = doneCount();
+  $("cnt").textContent = `${d} / ${N} 완료`;
+  $("pos").textContent = `${idx+1}번째 과업`;
+  $("bar").style.width = (d/N*100) + "%";
+  $("done").hidden = d !== N;
+  renderDots();
+}
+
+function go(i){ idx = Math.max(0, Math.min(N-1, i)); $("memo").dataset.open=""; render(); }
+function firstIncompleteAfter(i){
+  for(let k=1;k<=N;k++){ const j=(i+k)%N; if(!complete(labels[TASKS[j].id])) return j; }
+  return -1;
+}
+function advance(){
+  setTimeout(() => {
+    const j = firstIncompleteAfter(idx);
+    if(j === -1){ render(); toast("모든 과업을 마쳤습니다"); window.scrollTo({top:0, behavior:"smooth"}); return; }
+    go(j);
+  }, 160);
+}
+
+function setLabel(v){
+  const id = TASKS[idx].id; const r = labels[id] = {...(labels[id]||{})};
+  r.label = v;
+  if(v === "E0") r.role = "해당없음"; else if(r.role === "해당없음") r.role = "";
+  render(); persist(id);
+  if(complete(r)) advance();
+}
+function setRole(v){
+  const id = TASKS[idx].id; const r = labels[id];
+  if(!r || (r.label !== "E1" && r.label !== "E2")) return;
+  r.role = v; render(); persist(id); advance();
+}
+function toggleUnsure(){
+  const id = TASKS[idx].id; const r = labels[id] = {...(labels[id]||{})};
+  r.unsure = !r.unsure; render(); persist(id);
+}
+
+document.querySelectorAll("#choices .opt").forEach(b => b.addEventListener("click", () => setLabel(b.dataset.v)));
+document.querySelectorAll(".roles .opt").forEach(b => b.addEventListener("click", () => setRole(b.dataset.r)));
+$("unsure").addEventListener("click", toggleUnsure);
+$("memobtn").addEventListener("click", () => { $("memo").dataset.open="1"; $("memo").hidden=false; $("memo").focus(); });
+let memoTimer;
+$("memo").addEventListener("input", () => {
+  const id = TASKS[idx].id; const r = labels[id] = {...(labels[id]||{})};
+  r.memo = $("memo").value; lsSave();
+  clearTimeout(memoTimer); memoTimer = setTimeout(() => persist(id), 700);
+});
+$("prev").addEventListener("click", () => go(idx-1));
+$("next").addEventListener("click", () => go(idx+1));
+document.addEventListener("keydown", e => {
+  if(e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if(k==="1") setLabel("E0"); else if(k==="2") setLabel("E1"); else if(k==="3") setLabel("E2");
+  else if(k==="a") setRole("대체형"); else if(k==="s") setRole("보조형");
+  else if(k==="u") toggleUnsure();
+  else if(e.key==="ArrowLeft") go(idx-1); else if(e.key==="ArrowRight") go(idx+1);
+  else return;
+  e.preventDefault();
+});
+$("copycsv").addEventListener("click", async () => {
+  const esc = s => '"' + String(s??"").replace(/"/g,'""') + '"';
+  const rows = [["task_id","job","task","label","role","unsure","memo"].join(",")].concat(
+    TASKS.map(t => { const r = labels[t.id]||{}; return [t.id,t.job,t.task,r.label,r.role,r.unsure?1:0,r.memo].map(esc).join(","); }));
+  const text = rows.join("\n");
+  try{ await navigator.clipboard.writeText(text); toast("CSV를 복사했습니다"); }
+  catch(e){ const ta=$("memo"); ta.hidden=false; ta.value=text; ta.select(); toast("복사가 막혀 있어 메모 칸에 표시했습니다"); }
+});
+
+// 시작: 브라우저 저장본으로 먼저 그리고, 저장소가 연결되면 저장소 기준으로 합친다
+labels = lsLoad();
+const start = firstIncompleteAfter(N-1); idx = start === -1 ? 0 : start;
+render();
+setStatus("", "저장소 연결 중");
+(async () => {
+  try{ db = await window.claude?.use?.("db"); }catch(e){ db = null; }
+  if(!db){ setStatus("local", "이 브라우저에만 저장됨"); return; }
+  try{
+    const snap = await db.collection("labels").limit(200).get();
+    let merged = 0;
+    snap.docs.forEach(d => {
+      const v = d.data(); if(!v || !v.task_id) return;
+      const local = labels[v.task_id];
+      if(!local || !local.label){ labels[v.task_id] = {label:v.label, role:v.role, unsure:!!v.unsure, memo:v.memo||""}; merged++; }
+    });
+    // 브라우저에만 있던 라벨은 저장소로 올린다
+    for(const t of TASKS){ const r = labels[t.id]; if(r && r.label && !snap.docs.some(d => d.id === t.id)) await persist(t.id); }
+    setStatus("ok", "자동 저장됨");
+    if(merged){ const s = firstIncompleteAfter(N-1); idx = s === -1 ? 0 : s; }
+    lsSave(); render();
+  }catch(e){ setStatus("local", "이 브라우저에만 저장됨"); }
+})();
+</script>

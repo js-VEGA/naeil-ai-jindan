@@ -1,0 +1,89 @@
+[데이터 활용명세] 내 일 AI 진단 — 모든 데이터는 공개 공공데이터(고용24 OpenAPI)이며, 개인회원 인증키로 공식 명세의 요청 URL을 호출한다(직업정보 상세 212D02·04·05·07은 2026-09-29 호출 확인). 실제 개인정보와 비공개 내부정보는 쓰지 않는다.
+
+1. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업정보 목록 (212L01)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212L01.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 총건수(total), 직업분류코드(jobClcd), 직업분류명(jobClcdNM), 직업코드(jobCd), 직업명(jobNm)
+   활용: 직업 검색·선택(492개)
+
+2. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업정보 상세: 요약 (212D01)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212D01.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 직업코드(jobCd), 직업 대·중·소분류명(jobLrclNm·jobMdclNm·jobSmclNm), 하는 일(jobSum), 되는 길(way), 관련전공코드·명(majorCd·majorNm), 관련자격증명(certNm), 임금(sal), 직업만족도(jobSatis), 일자리전망(jobProspect), 일자리현황(jobStatus), 업무수행능력(jobAbil), 지식(knowldg), 업무환경(jobEnv), 성격(jobChr), 흥미(jobIntrst), 직업가치관(jobVals), 업무활동 중요도(jobActvImprtncs), 업무활동 수준(jobActvLvls), 관련직업코드·명(relJobList: jobCd·jobNm)
+   활용: 관련 직업(인접 직업 후보)
+
+3. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업정보 상세: 하는 일 (212D02)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212D02.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 직업코드(jobCd), 직업 대·중·소분류명(jobLrclNm·jobMdclNm·jobSmclNm), 직무개요(jobSum), 수행직무(execJob), 관련직업코드·명(relJobList: jobCd·jobNm)
+   활용: 과업 원문(과업 추출·노출도 채점 입력)
+
+4. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업정보 상세: 임금·직업만족도·전망 (212D04)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212D04.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 직업코드(jobCd), 직업 대·중·소분류명(jobLrclNm·jobMdclNm·jobSmclNm), 임금(sal), 직업만족도(jobSatis), 일자리전망(jobProspect), 일자리전망 구분명(jobProspectNm), 일자리전망률(jobProspectRatio), 조사년도(jobProspectInqYr), 일자리현황 직업코드·명(jobStatusList: jobCd·jobNm)
+   활용: 경로 판단(감소 응답 비율)
+
+5. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업정보 상세: 능력·지식·환경 (212D05)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212D05.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 직업코드(jobCd), 직업 대·중·소분류명(jobLrclNm·jobMdclNm·jobSmclNm), 업무수행능력 중요도·수준(직업 내·직업 간 비교의 점수·능력명·설명: jobAbl*·jobAblLvl*), 지식 중요도·수준(knwldg*·knwldgLvl*), 업무환경(jobEnv*)
+   활용: 인접 직업 유사도
+
+6. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업정보 상세: 업무활동 (212D07)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212D07.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 직업코드(jobCd), 직업 대·중·소분류명(jobLrclNm·jobMdclNm·jobSmclNm), 업무활동 중요도(직업 내 5점·직업 간 0~100의 점수·활동명·설명: jobActvImprtnc*), 업무활동 수준(직업 내 7점·직업 간 0~100: jobActvLvl*)
+   활용: 공식 기준선(정보처리형 8개 − 신체·대면형 8개)
+
+7. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업사전 목록 (212L50)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212L50.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 총건수(total), 시작위치(startPage), 출력건수(display), 세세분류 코드(dJobCd), 세세분류 순번(dJobCdSeq), 세세분류 직업명(dJobNm)
+   활용: 과업 문장 보강 대상 찾기
+
+8. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직업사전 상세 (212D50)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo212D50.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 세세분류 코드·순번·직업명(dJobCd·dJobCdSeq·dJobNm), 직무개요(workSum), 수행직무(doWork), 부가직업정보(optionJobInfo), 교육수준(eduLevel), 숙련기간(skillYear), 작업강도(workStrong), 작업장소(workPlace), 육체활동(physicalAct), 작업환경(workEnv), 직무기능 자료·사람·사물(workFunc1·2·3), 유사명칭(similarNm), 관련직업(connectJob), 자격/면허(certLic), 한국고용직업분류 코드·명(dJobECd·dJobECdNm), 한국표준직업분류 코드·명(dJobJCd·dJobJCdNm), 한국표준산업분류 코드·명(dJobICd·dJobICdNm), 조사년도(inqYear), 비고(etc)
+   활용: 과업 문장 보강(수행직무)
+
+9. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 직무데이터사전 키워드목록 (215L11)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo215L11.do
+   API 정보: 응답 JSON, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: NCS 능력단위명(job_sdvn), 능력단위 정의(ablt_def), 능력단위 코드(ablt_unit), 대분류명·코드(job_lcfn·job_lrcl_cd), 중분류명·코드(job_mcn·job_mlsf_cd), 소분류명·코드(job_scfn·job_scla_cd), 세분류코드(job_sdvn_cd)
+   활용: 과업–NCS 능력단위 매칭
+
+10. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 국민내일배움카드 훈련과정 목록 (310L01)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/hr/callOpenApiSvcInfo310L01.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 검색 총건수(scn_cnt), 현재페이지(pageNum), 페이지당 출력개수(pageSize), 주소(address), 자격증(certificate), 컨텐츠(contents), 수강비(courseMan), 고용보험 3개월 취업인원 수(eiEmplCnt3), 3개월 취업누적인원 10인 기준(eiEmplCnt3Gt10), 고용보험 3개월 취업률(eiEmplRate3), 6개월 취업률(eiEmplRate6), 등급(grade), 훈련기관 코드(instCd), NCS 코드(ncsCd), 실제 훈련비(realMan), 수강신청 인원(regCourseMan), 만족도 점수(stdgScor), 부 제목(subTitle), 부 제목 링크(subTitleLink), 전화번호(telNo), 제목(title), 제목 아이콘(titleIcon), 제목 링크(titleLink), 훈련종료일자(traEndDate), 훈련시작일자(traStartDate), 훈련대상(trainTarget), 훈련구분(trainTargetCd), 훈련기관ID(trainstCstId), 지역코드(trngAreaCd), 훈련과정 순차(trprDegr), 훈련과정ID(trprId), 주말/주중 구분(wkendSe), 정원(yardMan)
+   활용: 남아서 적응 경로의 과정 추천
+
+11. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 사업주훈련 훈련과정 목록 (311L01)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/hr/callOpenApiSvcInfo311L01.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 검색 총건수(scn_cnt), 현재페이지(pageNum), 페이지당 출력개수(pageSize), 주소(address), 자격증(certificate), 컨텐츠(contents), 수강비(courseMan), 등급(grade), 훈련기관 코드(instCd), NCS 코드(ncsCd), 실제 훈련비(realMan), 수강신청 인원(regCourseMan), 부 제목(subTitle), 부 제목 링크(subTitleLink), 전화번호(telNo), 제목(title), 제목 아이콘(titleIcon), 제목 링크(titleLink), 훈련종료일자(traEndDate), 훈련시작일자(traStartDate), 훈련대상(trainTarget), 훈련구분(trainTargetCd), 훈련기관ID(trainstCstId), 지역코드(trngAreaCd), 훈련과정 순차(trprDegr), 훈련과정ID(trprId), 정원(yardMan)
+   활용: 회사를 거치는 훈련 추천
+
+12. 출처: 한국고용정보원 (고용24 OpenAPI)
+   데이터명: 공통코드: 훈련 (319L01)
+   서비스 URL(요청 URL): https://www.work24.go.kr/cm/openApi/call/hr/callOpenApiSvcInfo319L01.do
+   API 정보: 응답 XML, 인증 authKey(개인회원 인증키, 코드에 저장하지 않고 환경변수로 관리)
+   전체 항목명: 검색 총건수(scn_cnt), 공통코드명칭(codeName), 코드값(rsltCode), 코드명(rsltName), 사용여부(useYn)
+   활용: NCS 대·중·소·세분류 코드 확인(과정 검색 조건)
+
+[모의데이터] 사용하지 않음. 채용정보 API(210L01)는 개인 참가자의 신청 권한 밖이므로(공식 FAQ Q7, 운영사무국 확인 2026-09-29) MVP 핵심 기능에 쓰지 않는다. 쓰게 되면 공개된 API 명세와 데이터 구조를 기준으로 모의데이터(합성데이터)를 만들고 '모의데이터'로 명시하며, 실제 개인정보는 넣지 않는다.
+
+[출처 표시·이용 조건] 서비스 화면과 결과 리포트에 '출처: 고용24 OpenAPI(한국고용정보원)'를 표시한다. 공식 명세의 URL·파라미터만 쓰고, 직업·NCS 데이터는 호출 간격을 두고 한 번만 받아 저장해 재사용하며, 훈련과정만 실시간 조회한다(공식 FAQ Q8 준수).

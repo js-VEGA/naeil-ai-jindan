@@ -1,0 +1,27 @@
+# ── 비밀 (가장 먼저) ─────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ── 파이썬 ────────────────────────────────
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ── 웹(Node) ──────────────────────────────
+node_modules/
+web/dist/
+.vercel/
+
+# ── 수집 원본·로그 (용량이 크고 다시 받을 수 있다. 원본은 data/raw 에만) ──
+data/raw/
+logs/*
+!logs/.gitkeep
+
+# ── 기타 ──────────────────────────────────
+.DS_Store
+Thumbs.db
+*.log
