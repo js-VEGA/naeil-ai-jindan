@@ -10,6 +10,9 @@
 - [ ] 11/3 밤: 두 시나리오 + 사용자 테스트 통과
 
 ## 로그 (최신이 위)
+### 2026-10-26 (밤 4) — 배포 막힘 원인
+- 증상: push 4건(5c573b8·a663260·b793455·32ab67e) 모두 GitHub 상태 "Vercel: failure — Deployment was blocked". 실제 사이트는 10/23 번들(index-CNQ-07FW.js)을 계속 서비스(/data/jobs/index.json 404).
+- 추정 원인: 커밋 작성자 이메일(imjs2467@g.skku.edu)이 GitHub 계정 js-VEGA에 연결돼 있지 않아 Vercel이 막음(Hobby 플랜은 작성자 확인). 조치: 이 저장소의 git user.email을 GitHub noreply 주소(<id>+js-VEGA@users.noreply.github.com)로 바꿔 새 커밋을 올림. (과거 커밋 이력은 건드리지 않음)
 ### 2026-10-26 (밤 3) — 전 직업 B 채점 완료
 - 한 일: pipeline/04b_score_batch_job.py 실행(사용자 승인 조건 충족: 215L11 성공 확인 후). 215L11은 사용예제대로 returnType=JSON을 붙이면 정상(result 안에 NCS 능력단위, 코드는 ablt_unit). 05_aggregate.py로 집계.
 - 확인한 수치(실행 결과): 호출 1,476회 성공·오류 0, 1,609초(27분), 모델 anthropic/claude-sonnet-5-5 에이전트 v2, B 프롬프트 해시 f941ffc6c7d9. 채점된 과업 3,801(전처리 제외 80 별도), 3회가 갈린 과업 314개(8.3%), low confidence 2회 이상 691개(18.2%), 모델이 '과업아님'으로 본 과업 112개(2.9%). 직업 492개 전부 집계, 노출 비율 분위수 최소 0.00 / 25% 0.143 / 50% 0.333 / 75% 0.625 / 최대 1.00.
