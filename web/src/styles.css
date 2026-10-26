@@ -103,3 +103,12 @@ button.appeal { font-size: .8rem; padding: 4px 10px; color: var(--muted); }
 .joblist small.group { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
 .joblist button { align-items: flex-start; }
 .joblist button span { text-align: left; }
+
+.weight { display: flex; align-items: center; gap: 6px; padding: 0 4px 10px 36px; flex-wrap: wrap; }
+.chip { padding: 2px 12px; border-radius: 999px; font-size: .85rem; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.custom { margin-top: 20px; }
+.custom h3 { margin-top: 0; }
+.custom textarea { width: 100%; font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+.custom .actions { align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.tasklist em.tag { font-style: normal; margin-left: 6px; }

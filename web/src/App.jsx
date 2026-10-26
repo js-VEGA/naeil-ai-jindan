@@ -11,6 +11,10 @@ const APPEAL_URL = import.meta.env.VITE_APPEAL_URL || ''
 
 const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 const isTask = (t) => t.label !== '과업아님'
+// AI 근거 문장에 가끔 섞이는 내부 라벨(E0/E1/E2)은 사용자에게 의미가 없어 풀어서 보여 준다
+const cleanReason = (s) => (s || '').replace(/\bE0\b/g, '사람 몫').replace(/\bE1\b/g, 'AI 단독').replace(/\bE2\b/g, 'AI+도구')
+// 시간 비중: 많이 3, 보통 2, 적게 1 (사용자가 고른다). 노출 비중을 과업 수와 시간 비중 두 가지로 보여 준다
+const WEIGHTS = { 3: '많이', 2: '보통', 1: '적게' }
 
 export default function App() {
   const [data, setData] = useState(null) // 직업 목록(가벼운 index)과 채점 메타
@@ -19,6 +23,8 @@ export default function App() {
   const [step, setStep] = useState('intro') // intro → job → tasks → result
   const [job, setJob] = useState(null)
   const [checked, setChecked] = useState({}) // 과업 id → 체크 여부
+  const [weights, setWeights] = useState({}) // 과업 id → 시간 비중(1~3, 기본 2)
+  const [custom, setCustom] = useState([]) // 직접 입력한 과업(서버에 저장하지 않고 이 화면에만 있다)
 
   // 직업 목록(정적 JSON, 약 55KB)을 한 번 불러온다. 서버에 아무것도 보내지 않는다.
   useEffect(() => {
@@ -41,6 +47,8 @@ export default function App() {
         setJob(j)
         // 기본값: 모든 과업을 '한다'로 체크해 두고, 하지 않는 것만 빼게 한다(5분 안에 끝내기 위해)
         setChecked(Object.fromEntries(j.tasks.filter(isTask).map((t) => [t.id, true])))
+        setWeights({})
+        setCustom([])
         setStep('tasks')
       })
       .catch(() => setError('직업 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
@@ -59,11 +67,12 @@ export default function App() {
         {step === 'intro' && <Intro onStart={() => setStep('job')} meta={data?.meta} />}
         {step === 'job' && data && <JobPicker jobs={data.jobs} onPick={chooseJob} busy={loadingJob} />}
         {step === 'tasks' && job && (
-          <TaskCheck job={job} checked={checked} setChecked={setChecked}
+          <TaskCheck job={job} checked={checked} setChecked={setChecked} weights={weights} setWeights={setWeights}
+            custom={custom} setCustom={setCustom}
             onBack={() => setStep('job')} onNext={() => setStep('result')} />
         )}
         {step === 'result' && job && (
-          <Result job={job} checked={checked} meta={data.meta}
+          <Result job={job} checked={checked} weights={weights} custom={custom} meta={data.meta}
             onBack={() => setStep('tasks')} onRestart={() => setStep('job')} />
         )}
       </main>
@@ -128,23 +137,33 @@ export function JobPicker({ jobs, onPick, busy }) {
   )
 }
 
-export function TaskCheck({ job, checked, setChecked, onBack, onNext }) {
+export function TaskCheck({ job, checked, setChecked, weights, setWeights, custom, setCustom, onBack, onNext }) {
   const tasks = job.tasks.filter(isTask)
   const notTasks = job.tasks.filter((t) => !isTask(t))
-  const n = tasks.filter((t) => checked[t.id]).length
+  const all = [...tasks, ...custom]
+  const n = all.filter((t) => checked[t.id]).length
   const toggle = (id) => setChecked({ ...checked, [id]: !checked[id] })
   return (
     <section>
       <button className="link" onClick={onBack}>← 직업 다시 고르기</button>
       <h2>{job.jobNm}: 실제로 하는 과업을 체크해 주세요</h2>
-      <p className="muted">고용24 직업정보의 ‘하는 일’에서 나눈 과업입니다. 하지 않는 과업은 체크를 풀어 주세요.</p>
+      <p className="muted">고용24 직업정보의 ‘하는 일’에서 나눈 과업입니다. 하지 않는 과업은 체크를 풀고, 하는 과업은 시간을 얼마나 쓰는지 골라 주세요.</p>
       <ul className="tasklist">
-        {tasks.map((t) => (
+        {all.map((t) => (
           <li key={t.id}>
             <label>
               <input type="checkbox" checked={!!checked[t.id]} onChange={() => toggle(t.id)} />
-              <span>{t.text}</span>
+              <span>{t.text}{t.custom && <em className="tag split"> 내가 추가</em>}</span>
             </label>
+            {checked[t.id] && (
+              <div className="weight" role="group" aria-label="시간 비중">
+                <span className="muted small">시간 비중</span>
+                {[3, 2, 1].map((w) => (
+                  <button key={w} type="button" className={(weights[t.id] ?? 2) === w ? 'chip on' : 'chip'}
+                    aria-pressed={(weights[t.id] ?? 2) === w} onClick={() => setWeights({ ...weights, [t.id]: w })}>{WEIGHTS[w]}</button>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -154,6 +173,7 @@ export function TaskCheck({ job, checked, setChecked, onBack, onNext }) {
           <ul>{notTasks.map((t) => <li key={t.id}>{t.text}</li>)}</ul>
         </details>
       )}
+      <CustomTask job={job} onAdd={(t) => { setCustom([...custom, t]); setChecked({ ...checked, [t.id]: true }) }} count={custom.length} />
       <div className="actions">
         <button className="primary" disabled={n === 0} onClick={onNext}>결과 보기 ({n}개 과업)</button>
       </div>
@@ -161,11 +181,54 @@ export function TaskCheck({ job, checked, setChecked, onBack, onNext }) {
   )
 }
 
-export function Result({ job, checked, meta, onBack, onRestart }) {
-  const mine = job.tasks.filter((t) => isTask(t) && checked[t.id])
+// 목록에 없는 내 업무를 직접 적으면 AI가 실시간으로 판정한다(서버에 저장하지 않음, '검증 전 판정'으로 표시)
+function CustomTask({ job, onAdd, count }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const MAX = 5
+  const submit = async () => {
+    const task = text.trim()
+    setMsg('')
+    if (task.length < 5) return setMsg('5자 이상 적어 주세요. 예: 월말 매출 자료를 정리해 보고서를 만든다')
+    setBusy(true)
+    try {
+      const r = await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.jobNm, task }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.ok) return setMsg(d.error || '판정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
+      if (d.label === '과업아님') return setMsg('업무 행위가 아닌 문장으로 보입니다. “~를 한다”처럼 하는 일을 적어 주세요.')
+      onAdd({ id: `custom-${Date.now()}`, custom: true, text: task, label: d.label, role: d.role, confidence: d.confidence, reason: d.reason, runs: d.runs || [d.label], split: !!d.split, uncertain: d.confidence === 'low' })
+      setText('')
+    } catch {
+      setMsg('네트워크 문제로 판정하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="custom card">
+      <h3>목록에 없는 내 업무가 있나요?</h3>
+      <p className="muted small">직접 적으면 AI가 바로 판정합니다(10초 안팎). 회사명·실명·연락처는 쓰지 마세요. 적은 내용은 저장되지 않고 판정에만 쓰입니다.</p>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={150} rows={2} disabled={busy || count >= MAX}
+        placeholder="예: 월말 매출 자료를 정리해 보고서를 만든다" aria-label="내 업무 직접 입력" />
+      <div className="actions">
+        <button onClick={submit} disabled={busy || count >= MAX || !text.trim()}>{busy ? 'AI가 판정하는 중…' : '추가하고 판정 받기'}</button>
+        <span className="muted small">{text.length}/150 · 추가 {count}/{MAX}</span>
+      </div>
+      {msg && <p className="notice warn" role="alert">{msg}</p>}
+    </div>
+  )
+}
+
+export function Result({ job, checked, weights, custom, meta, onBack, onRestart }) {
+  const mine = [...job.tasks, ...custom].filter((t) => isTask(t) && checked[t.id])
   const exposed = mine.filter(isExposed)
   const human = mine.filter((t) => !isExposed(t))
   const ratio = mine.length ? exposed.length / mine.length : 0
+  const wOf = (t) => weights[t.id] ?? 2
+  const wTotal = mine.reduce((a, t) => a + wOf(t), 0)
+  const wExposed = exposed.reduce((a, t) => a + wOf(t), 0)
+  const wRatio = wTotal ? wExposed / wTotal : 0
   const nSplit = mine.filter((t) => t.split).length
 
   return (
@@ -176,14 +239,15 @@ export function Result({ job, checked, meta, onBack, onRestart }) {
       {/* 핵심 숫자는 '노출 과업 비율' 하나. 반드시 사람 몫 과업과 함께 보여 준다(화면 규칙) */}
       <div className="summary">
         <div className="split-bar" role="img" aria-label={`AI 노출 과업 ${exposed.length}개, 사람 몫 과업 ${human.length}개`}>
-          <div className="bar-exposed" style={{ flexGrow: exposed.length }} />
-          <div className="bar-human" style={{ flexGrow: human.length }} />
+          <div className="bar-exposed" style={{ flexGrow: wExposed }} />
+          <div className="bar-human" style={{ flexGrow: wTotal - wExposed }} />
         </div>
         <div className="summary-nums">
           <div><b>{exposed.length}</b>개 <span className="muted">AI로 시간을 크게 줄일 수 있는 과업</span></div>
           <div><b>{human.length}</b>개 <span className="muted">사람 몫으로 남는 과업</span></div>
         </div>
-        <p className="muted small">체크한 과업 {mine.length}개 중 노출 과업 비율 {Math.round(ratio * 100)}%.
+        <p className="small"><b>시간 비중을 반영하면 약 {Math.round(wRatio * 100)}%</b>의 업무 시간이 AI로 크게 줄 수 있는 과업에 쓰입니다. 막대는 이 비중입니다.</p>
+        <p className="muted small">체크한 과업 {mine.length}개 중 노출 과업 비율(과업 수 기준) {Math.round(ratio * 100)}%.
           {nSplit > 0 && ` 이 중 ${nSplit}개는 판단이 갈리는 과업입니다.`}
           {' '}이 수치는 LLM 판정이라 기획안 예시(사람 판정)와 다를 수 있습니다.</p>
       </div>
@@ -217,10 +281,11 @@ function TaskVerdicts({ tasks }) {
             {t.label === 'E2' && <span className="tag exp">AI + 업무 도구로 가능</span>}
             {t.role === '대체형' && <span className="tag">AI가 대부분 수행, 사람은 검수</span>}
             {t.role === '보조형' && <span className="tag">사람 주도, AI가 보조</span>}
-            {t.uncertain && !t.split && <span className="tag split" title="3회 중 2회 이상 확신이 낮았습니다">확신 낮음</span>}
-            {t.split && <span className="tag split" title={`3회 판정: ${t.runs.join(', ')}`}>판단이 갈리는 과업</span>}
+            {t.custom && <span className="tag split" title="사용자가 직접 입력한 과업이라 사람 검토 전의 판정입니다">검증 전 판정</span>}
+            {t.split && !t.custom && <span className="tag split" title="같은 과업을 3번 채점했을 때 결과가 서로 달랐습니다">판단이 갈리는 과업</span>}
           </div>
-          <p className="reason"><span className="tag ai">AI 작성</span> {t.reason}</p>
+          <p className="reason"><span className="tag ai">AI 작성</span> {cleanReason(t.reason)}
+            {(t.uncertain || t.confidence === 'low') && !t.split && <span className="muted small"> (AI도 확신이 낮은 판정입니다)</span>}</p>
           <AppealButton task={t} />
         </li>
       ))}
