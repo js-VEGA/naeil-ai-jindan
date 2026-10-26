@@ -53,3 +53,35 @@ def score_one(job: str, task: str) -> dict:
         except ValueError:
             last = "JSON 해석 실패"
     raise ennoia.EnnoiaError(last or "형식 오류")
+
+
+# ── B 방식: 직업 1개의 과업 전부를 한 호출에서 채점 ───────────────────────────
+# 왜: 엔노이아 호출은 입력 토큰의 약 3천이 고정 부담이라(2026-10-23 실측) 과업마다 부르면 비용이 크다.
+# 위험: 한 호출 안에서 앞 과업 판정이 뒤 과업에 영향을 줄 수 있다 → 82과업으로 A 방식과 일치도를 먼저 비교한다
+#       (pipeline/03c_rescore82_jobbatch.py). 루브릭·원칙 문구는 A 와 같은 것을 그대로 쓴다.
+_HEAD = PROMPT.split("[직업] {job}")[0]
+PROMPT_JOB = _HEAD + """[직업] {job}
+[과업 목록] 아래 과업을 각각 서로 독립적으로 채점하세요. 한 과업의 판정이 다른 과업의 판정에 영향을 주면 안 됩니다.
+{items}
+
+JSON 한 개로만 답하세요(설명·코드 울타리 없이). 모든 번호를 빠짐없이, 번호 순서대로:
+{{"results": [{{"n": 1, "label": "E0|E1|E2|과업아님", "role": "대체형|보조형|해당없음", "confidence": "high|medium|low", "reason": "근거 한 문장(마침표 하나, 80자 이내)"}}, ...]}}"""
+PROMPT_JOB_SHA = hashlib.sha256(PROMPT_JOB.encode("utf-8")).hexdigest()[:12]
+
+
+def score_job(job: str, tasks: list[str]) -> list[dict]:
+    """직업 1개의 과업 문장 목록을 1회 채점(호출 1번). 입력 순서대로 결과 리스트를 돌려준다.
+    번호가 빠지거나 label 이 이상하면 1번 더 시도하고, 그래도 안 되면 EnnoiaError."""
+    items = "\n".join(f"{i}. {t}" for i, t in enumerate(tasks, 1))
+    last = None
+    for _ in range(2):
+        r = ennoia.chat(PROMPT_JOB.format(job=job, items=items))
+        try:
+            res = {int(x["n"]): x for x in ennoia.parse_json(r["text"])["results"]}
+            if set(res) == set(range(1, len(tasks) + 1)) and all(res[i].get("label") in LABELS for i in res):
+                return [{"label": res[i]["label"], "role": res[i].get("role", ""), "confidence": res[i].get("confidence", ""),
+                         "reason": str(res[i].get("reason", "")).strip(), "model": r["model"]} for i in range(1, len(tasks) + 1)]
+            last = "번호 누락 또는 label 값 이상"
+        except (ValueError, KeyError, TypeError):
+            last = "JSON 해석 실패"
+    raise ennoia.EnnoiaError(last or "형식 오류")

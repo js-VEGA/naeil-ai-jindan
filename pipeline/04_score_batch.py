@@ -41,6 +41,8 @@ def load_done(rep: int) -> set:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, help="회차당 최대 건수(시험용)")
+    ap.add_argument("--yes", action="store_true", help="실제로 호출한다(비용 발생). 없으면 예상 비용만 출력하고 끝낸다")
+    ap.add_argument("--max-calls", type=int, default=None, help="이번 실행의 호출 수 상한(안전장치)")
     a = ap.parse_args()
     tasks = list(csv.DictReader(open(PROC / "tasks.csv", encoding="utf-8-sig")))
     flt = json.loads((PROC / "task_filter.json").read_text("utf-8")) if (PROC / "task_filter.json").exists() else {}
@@ -49,6 +51,15 @@ def main():
         raise SystemExit(f"'과업 아님' 전처리가 안 된 과업 {len(missing)}개 → 먼저 python pipeline/03b_prefilter.py")
     todo_tasks = [t for t in tasks if flt[t["task_id"]]["is_task"]]
     print(f"전체 과업 {len(tasks)}개 중 채점 대상 {len(todo_tasks)}개(과업 아님 {len(tasks) - len(todo_tasks)}개 제외)", flush=True)
+    remaining = sum(len([t for t in todo_tasks if t["task_id"] not in load_done(r)]) for r in range(1, REPEATS + 1))
+    if a.limit:
+        remaining = min(remaining, a.limit * REPEATS)
+    if a.max_calls:
+        remaining = min(remaining, a.max_calls)
+    print(f"이번 실행 예상 호출 {remaining}회, 예상 비용 약 ${remaining * 0.011:.0f} (A 방식 실측 단가 $0.011/호출 기준, 추정)", flush=True)
+    if not a.yes:
+        print("호출하지 않았다. 실행하려면 --yes 를 붙인다.")
+        return
     SCORES.mkdir(parents=True, exist_ok=True)
     err_f = SCORES / "errors.jsonl"
     models = Counter()
@@ -60,6 +71,8 @@ def main():
         todo = [t for t in todo_tasks if t["task_id"] not in done]
         if a.limit:
             todo = todo[: a.limit]
+        if a.max_calls:
+            todo = todo[: max(a.max_calls - (n_ok + n_err), 0)]
         print(f"[run{rep}] 남은 {len(todo)}건", flush=True)
         out = open(SCORES / f"run{rep}.jsonl", "a", encoding="utf-8")
 

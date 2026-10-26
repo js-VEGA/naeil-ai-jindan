@@ -36,7 +36,7 @@ from work24 import ApiError, Throttle, check_xml, fetch, safe_params
 
 RAW = work24.ROOT / "data" / "raw"
 LOGS = work24.ROOT / "logs"
-DETAILS = ("212D01", "212D02", "212D04", "212D05")
+DETAILS = ("212D01", "212D02", "212D04", "212D05", "212D07")  # 212D07 업무활동: 2026-10-25 명세 표 확인, 재수집은 사용자 승인 후
 
 # ── 요청 파라미터 ─────────────────────────────────────────────
 # 212L01·212D0x: seed/tools/collect.py 에서 2026-09-29 실제 호출로 확인한 값
