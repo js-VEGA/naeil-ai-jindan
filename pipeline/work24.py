@@ -24,8 +24,10 @@ KEY_JOB = "WORK24_JOB_KEY"                                    # 직업정보 212
 KEY_CARD = "WORK24_TOMORROW_LEARNING_CARD_TRAIN_KEY"          # 내일배움카드 훈련과정 310L01
 KEY_EMPLOYER = "WORK24_EMPLOYER_TRAIN_KEY"                    # 사업주훈련 311L01
 KEY_WBL = "WORK24_WORK_BASED_LEARNING_TRAIN_KEY"              # 일학습병행(명세 12종에는 없음, 보관만)
+KEY_COMMON = "WORK24_COMMON_CODE_KEY"                         # 공통코드 319L01 (서비스별로 키가 따로 발급된다: 2026-10-26 신청 목록 확인)
+KEY_JOBDATA = "WORK24_JOB_DATA_KEY"                           # 직무정보(직무데이터사전 215L11)
 KEY_ENNOIA = "ENNOIA_API_KEY"
-KEY_NAMES = (KEY_JOB, KEY_CARD, KEY_EMPLOYER, KEY_WBL, KEY_ENNOIA)
+KEY_NAMES = (KEY_JOB, KEY_CARD, KEY_EMPLOYER, KEY_WBL, KEY_COMMON, KEY_JOBDATA, KEY_ENNOIA)
 
 # 공식 명세의 요청 URL (seed/submission_v1/데이터활용명세_폼입력용.txt 와 같아야 한다)
 BASE_WK = "https://www.work24.go.kr/cm/openApi/call/wk"

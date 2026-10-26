@@ -23,6 +23,26 @@
     "same3_3class": 0.939,
     "n_split": 5
    }
+  },
+  {
+   "name": "rescore82_jobbatch",
+   "at": "2026-10-26T19:41:28",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 246
+   },
+   "promptSha": "f941ffc6c7d9",
+   "repeats": 3,
+   "calls": 36,
+   "result": {
+    "kappa_B": 0.667,
+    "kappa_A": 0.615,
+    "agree_AB": 0.949,
+    "same3_B": 0.951,
+    "adopt_B": false
+   }
   }
  ]
 }

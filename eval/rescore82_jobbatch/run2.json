@@ -1,0 +1,576 @@
+{
+ "K000007487-01": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "거래 내용을 계정과목으로 분류하는 작업은 회계 시스템과 연동한 LLM이 대부분 수행하고 사람은 검수한다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-02": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "high",
+  "reason": "장부 기입과 계산 검증, 정산은 회계 소프트웨어와 표 계산 도구를 결합하면 자동화할 수 있다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-03": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "기업 활동 전반의 오류 탐색은 장부·문서 검색과 분석 도구가 필요하고 사람이 맥락을 판단한다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-04": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "장부 정리와 결산서 작성은 업무 시스템 연동 LLM이 초안을 만들고 사람은 검수한다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-05": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "재무제표 파일을 읽고 비율을 계산해 해석하는 일은 LLM에 표 계산을 결합하면 되지만 최종 진단은 사람이 맡는다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-06": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "재무 데이터에서 지표를 계산하고 의사결정용 기초자료를 만드는 일은 표 계산 도구와 LLM으로 대부분 처리된다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-07": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "과표·세액 계산과 신고서 작성은 세무 시스템 연동으로 자동화되지만 신고 서명·납부 책임은 사람에게 있다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007487-08": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "고객 상담은 신뢰 형성과 맞춤 조언이 핵심이라 규칙상 관계 형성 과업이어서 E0로 본다",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007451-01": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "상품 자료 검색·요약 도구와 결합하면 학습 시간을 줄일 수 있으나 습득 주체는 사람이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007451-02": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "데이터베이스 검색·표 계산 도구와 결합하면 AI가 대부분 리스트를 작성하고 사람은 검수한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007451-03": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "low",
+  "reason": "정해진 상품 정보를 음성 AI와 이메일 작성으로 전달할 수 있으나 설득 요소가 섞여 있다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007451-04": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "high",
+  "reason": "구매 요구를 음성 AI와 주문 시스템 연동으로 접수하는 정형 과업이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007451-05": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "업무 시스템 데이터를 집계하고 불만을 기록·보고서로 작성하는 일은 AI가 수행하고 사람이 검수한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-01": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "원문 파일을 읽고 요약·분석하는 일이라 문서 입력 도구가 필요해 E2다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "일정과 조건에 대한 의뢰자와의 합의가 산출물이라 E0다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-03": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "high",
+  "reason": "용어와 배경 자료를 웹과 문서에서 검색해야 하므로 검색 결합 E2다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-04": {
+  "label": "E1",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "텍스트를 입력받아 번역문을 쓰는 일이라 LLM 단독으로 가능해 E1이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-05": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "제3자의 감수와 승인을 받는 절차가 핵심이라 E0다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-06": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "원문과 번역문 파일을 대조하는 일이라 문서 처리 도구가 필요해 E2다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000824-07": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "파일을 편집하고 교정해 최종본을 만드는 일이라 파일 편집 도구가 필요해 E2다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001106-01": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "요구 문서와 자료를 검색·분석하는 도구를 결합하면 시간을 줄일 수 있으나 사람이 요구를 확정한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001106-02": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "코드 실행과 파일 편집이 가능한 코딩 에이전트가 대부분 작성하고 사람이 검수한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001106-03": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "브라우저 자동 테스트와 코드 실행 도구로 문제를 찾고 수정하며 사람이 최종 확인한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001106-04": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "코드 저장소 검색과 편집, 실행 도구로 수정을 보조하되 운영 판단은 사람이 맡는다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001106-05": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "산출물이 디자이너와의 합의여서 사람 간 협의와 조정이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007478-01": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "일정 조율과 전화 분류·연결은 음성 AI와 캘린더 연동으로 가능하나 보좌 범위가 모호하다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007478-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "문서·일정 업무도 있으나 정리정돈, 접대, 심부름, 복사 같은 물리 수행 비중이 크다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007478-03": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "문서 작성, 전화 응답, 소집 연락은 도구 결합으로 가능하나 우편물 보관과 차 접대는 물리 업무다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007478-04": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "high",
+  "reason": "정해진 기준으로 전화를 접수하고 연결하는 일은 음성 AI와 전화 시스템 연동으로 대체된다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007478-05": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "자료 추출·정리·분류·브리핑은 문서 검색과 파일 처리 도구를 결합한 LLM이 대부분 수행한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-01": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "사건·사고 현장을 직접 찾아가 취재하는 현장 수행이 핵심이라 LLM으로 대체하기 어렵다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "관찰과 대면 면담이 자료 수집 시간의 큰 비중을 차지해 AI로 줄이기 어렵다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-03": {
+  "label": "E1",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "수집된 텍스트 정보를 분석·정리해 기사 형식으로 쓰는 일은 LLM이 초안을 쓰고 기자가 검수할 수 있다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-04": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "high",
+  "reason": "기사 파일을 편집 시스템으로 보내는 일은 업무 시스템 연동으로 자동화할 수 있다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-05": {
+  "label": "과업아님",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "담당 지역과 파견 여부를 설명하는 문장이라 구체적 과업이 아니다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-06": {
+  "label": "과업아님",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "전문 담당 분야를 설명하는 문장이라 구체적 과업이 아니다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000937-07": {
+  "label": "E1",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "전문 지식에 기반한 해설 글쓰기는 LLM이 초안을 돕지만 입장과 판단은 사람이 주도한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-01": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "대면 상담으로 신뢰를 쌓으며 사정하는 것이 핵심이라 AI로 시간을 절반 이상 줄이기 어렵다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-02": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "사례 기록을 정리해 지원 필요와 우선순위 초안을 만들 수 있으나 최종 판단은 사람이 한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-03": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "기획은 AI가 돕지만 프로그램을 직접 대면 진행하는 시간 비중이 커서 E0로 본다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-04": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "후원자·봉사자 모집과 편견 해소는 설득과 관계 형성이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-05": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "홍보물 제작은 AI가 돕지만 지역 사업장 중심의 대면 홍보가 핵심이라 E0로 본다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-06": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "만족도·성과 자료의 분석과 개선안 초안은 표 계산과 문서 도구로 가능하나 판단은 사람이 한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-07": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "사업장 개발과 고용지원은 사업주 설득, 관계 형성, 현장 조율이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-08": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "가족 대면 상담과 프로그램 운영이 중심이라 정서적 상호작용이 필요하다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000857-09": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "기록 시스템과 연동한 보고서 초안 작성과 행정 처리는 자동화할 수 있고 사람은 검수한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-01": {
+  "label": "E1",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "학습지도안은 텍스트 입출력만으로 LLM이 초안을 쓰고 교사는 검수하면 된다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "자료 제작은 가능하나 출석 확인과 대면 수업 진행이 시간 비중이 커서 E0이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-03": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "실험·실습, 현장견학, 야외수업은 신체 수행과 현장 판단이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-04": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "과제 출제와 검토는 문서·이미지 도구를 결합하면 줄일 수 있으나 지도는 교사 몫이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-05": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "기록 초안은 시스템 연동으로 보조할 수 있으나 최종 평가 판정은 교사가 한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-06": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "훈육과 생활지도는 대면 관계, 현장 판단, 갈등 조정이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-07": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "청소와 환경정리의 지도·감독은 현장에서 직접 이루어지는 활동이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-08": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "검사 실시는 측정 행위와 장비 조작이 중심이라 시간 비중이 커서 E0이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-09": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "학부모 상담은 관계 형성과 신뢰, 설득이 핵심인 대면 활동이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-10": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "전·입학 서류와 금전 사무는 업무 시스템 연동으로 줄일 수 있으나 책임은 사람에게 있다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-11": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "교육과정 편성과 회의 참여는 합의와 승인이 산출물이라 E0이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-12": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "행사와 클럽활동의 준비·지도는 현장에서 하는 대면 지도가 중심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007558-13": {
+  "label": "E2",
+  "role": "대체형",
+  "confidence": "medium",
+  "reason": "장부와 공문서 작성은 문서·업무 시스템 연동 LLM이 초안을 만들고 사람이 검수한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007494-01": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "처방에 따른 치료 시행과 비상조치는 신체 수행·현장 판단·법적 책임이 핵심이라 LLM으로 시간을 줄이기 어렵다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007494-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "활력징후 측정, 병실·침대 준비, 환부 세척, 장비 소독은 대부분 신체 수행 작업이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007494-03": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "수술·분만 보조는 현장 신체 수행이 주된 시간이고 기록 수집·조언은 부수적이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000007494-04": {
+  "label": "과업아님",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "'~하기도 한다'로 끝나는 담당 분야 설명이며 계획 수립과 현장 보건활동이 섞여 있다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-01": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "목욕·옷입히기·식사·배설 보조는 신체 접촉과 현장 돌봄이 핵심이라 LLM으로 시간을 줄일 수 없다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "체위 변경과 운동 보조는 신체 수행과 접촉이 핵심인 과업이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-03": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "청소, 시트 교체, 습도 조절은 물리적 현장 작업이 대부분이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-04": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "체온·맥박·호흡 측정은 장비 조작과 신체 접촉이 시간 비중의 대부분이고, 기록·보고는 일부다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-05": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "관장, 찜질, 보행훈련 등은 신체 시술과 직접 수행이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-06": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "살균제와 소독기구로 물품을 소독하는 일은 물리적 작업이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000000850-07": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "식음·배설 상태 기록은 음성·입력 도구와 시스템 연동으로 줄일 수 있으나, 관찰은 사람이 해야 한다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001055-01": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "medium",
+  "reason": "도면·작업지시서는 파일이나 이미지 형태라서 문서·도면 인식 도구를 결합하면 검토 시간을 줄일 수 있다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001055-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "이물질 제거와 표시는 공작물에 직접 가하는 신체 작업이 중심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001055-03": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "재료를 파악하는 일보다 장비를 직접 조정하는 현장 조작이 시간 비중이 크다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001055-04": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "공작물 위치 잡기와 용접·절단은 신체 수행이 핵심인 작업이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001055-05": {
+  "label": "E2",
+  "role": "보조형",
+  "confidence": "low",
+  "reason": "비드 검사 결과의 판독·비교는 이미지 도구로 보조할 수 있으나 측정 행위와 최종 판정은 사람이 맡는다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001055-06": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "철솔·그라인더·화공약품을 쓰는 손질은 신체 수행 작업이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001150-01": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "현장에 직접 출동하는 신체 이동 중심의 과업이라 LLM으로 시간을 줄일 수 없다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001150-02": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "사고 확대 방지와 원상복구는 현장 판단과 물리적 조치가 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001150-03": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "low",
+  "reason": "경보 해제는 현장 장비 조작이 핵심이고 관제실 보고는 부수적이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001150-04": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "high",
+  "reason": "시설 내·외부를 직접 돌며 확인하는 현장 점검이 핵심이다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001150-05": {
+  "label": "E0",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "순찰과 기기 상태 점검이 시간 대부분을 차지하고 기록은 일부다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ },
+ "K000001150-06": {
+  "label": "과업아님",
+  "role": "해당없음",
+  "confidence": "medium",
+  "reason": "하기도 한다 형태의 부수적 담당 분야 설명이라 독립된 과업으로 보기 어렵다.",
+  "model": "anthropic/claude-sonnet-5-5"
+ }
+}

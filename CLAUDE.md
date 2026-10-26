@@ -6,7 +6,7 @@
 - 개발 기준은 1차 데이터 활용 명세(seed/submission_v1/데이터활용명세_폼입력용.txt)다. API·데이터를 바꿔야 하면 코드를 바꾸기 전에 사용자에게 알린다(운영사무국에 사전 문의가 필요하다).
 
 ## 절대 규칙
-1. API 키는 `.env`(로컬)와 Vercel 환경변수에만 둔다. 변수명: WORK24_JOB_KEY, WORK24_TOMORROW_LEARNING_CARD_TRAIN_KEY(310L01), WORK24_EMPLOYER_TRAIN_KEY(311L01), WORK24_WORK_BASED_LEARNING_TRAIN_KEY(일학습병행, 명세 12종 밖), ENNOIA_API_KEY.
+1. API 키는 `.env`(로컬)와 Vercel 환경변수에만 둔다. 변수명: WORK24_JOB_KEY, WORK24_TOMORROW_LEARNING_CARD_TRAIN_KEY(310L01), WORK24_EMPLOYER_TRAIN_KEY(311L01), WORK24_WORK_BASED_LEARNING_TRAIN_KEY(일학습병행, 명세 12종 밖), WORK24_COMMON_CODE_KEY(319L01), WORK24_JOB_DATA_KEY(215L11), ENNOIA_API_KEY.
    키 값을 코드·로그·출력·README·커밋·채팅에 쓰지 않고, `.env`를 cat/print 하지 않는다. 브라우저로 내려가는 코드에 키를 넣지 않는다(키는 서버 함수에서만 쓴다).
 2. 커밋 전 `scripts/secret_scan.py`(만들 것)로 키 패턴과 `.env` 추적 여부를 검사한다. `.gitignore`에 `.env`를 먼저 넣는다.
 3. 실제 개인정보와 비공개 자료를 쓰지 않는다. 사용자가 직접 입력한 과업 문장은 서버에 저장하지 않는다.

@@ -2,8 +2,8 @@
 01b_probe_codes.py — 215L11(직무데이터사전)과 319L01(공통코드: 훈련)을 공식 요청 표대로 '각 1~2회만' 호출해 응답 형식을 확인한다.
 (2026-10-25 사용자 제공 명세 표 기준) 응답 원문은 data/raw/_probe/ 에 저장. 반복 실행하지 않는다(FAQ Q8).
 
-  215L11: authKey, word(필수), limit(선택, 기본 5) → JSON  (키: 직업정보 키로 먼저 시도)
-  319L01: authKey, returnType=XML, outType=1, srchType(05=NCS 대분류 ... 08=NCS 세분류), srchOption1·2 선택 → XML (키: 내일배움카드 훈련 키로 먼저 시도)
+  215L11: authKey, word(필수), limit(선택, 기본 5) → JSON  (키: 직무정보 서비스 키 WORK24_JOB_DATA_KEY)
+  319L01: authKey, returnType=XML, outType=1, srchType(05=NCS 대분류 ... 08=NCS 세분류), srchOption1·2 선택 → XML (키: 공통코드 서비스 키 WORK24_COMMON_CODE_KEY)
 """
 import json
 import sys
@@ -29,13 +29,13 @@ def call(label, base, ep, params, keyname):
     return body
 
 
-b = call("215L11_word", work24.BASE_WK, "callOpenApiSvcInfo215L11.do", {"word": "회계", "limit": 3}, work24.KEY_JOB)
+b = call("215L11_word", work24.BASE_WK, "callOpenApiSvcInfo215L11.do", {"word": "회계", "limit": 3}, work24.KEY_JOBDATA)
 if b:
     try:
         j = json.loads(b); print("  JSON 최상위 키:", list(j)[:5], "/ result 타입:", type(j.get("result")).__name__)
     except ValueError:
         print("  JSON 아님. 앞부분:", b[:200].replace("\n", " "))
-b = call("319L01_ncs_L", work24.BASE_HR, "callOpenApiSvcInfo319L01.do", {"returnType": "XML", "outType": "1", "srchType": "05"}, work24.KEY_CARD)
+b = call("319L01_ncs_L", work24.BASE_HR, "callOpenApiSvcInfo319L01.do", {"returnType": "XML", "outType": "1", "srchType": "05"}, work24.KEY_COMMON)
 if b:
     import xml.etree.ElementTree as ET
     try:
