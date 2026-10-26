@@ -13,15 +13,16 @@ const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 const isTask = (t) => t.label !== '과업아님'
 
 export default function App() {
-  const [data, setData] = useState(null)
+  const [data, setData] = useState(null) // 직업 목록(가벼운 index)과 채점 메타
   const [error, setError] = useState('')
+  const [loadingJob, setLoadingJob] = useState(false)
   const [step, setStep] = useState('intro') // intro → job → tasks → result
   const [job, setJob] = useState(null)
   const [checked, setChecked] = useState({}) // 과업 id → 체크 여부
 
-  // 파일럿 데이터(정적 JSON)를 한 번 불러온다. 서버에 아무것도 보내지 않는다.
+  // 직업 목록(정적 JSON, 약 55KB)을 한 번 불러온다. 서버에 아무것도 보내지 않는다.
   useEffect(() => {
-    fetch('/data/pilot.json')
+    fetch('/data/jobs/index.json')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
       .then(setData)
       .catch(() => setError('데이터를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
@@ -30,24 +31,33 @@ export default function App() {
   // 화면이 바뀔 때 맨 위로 (휴대폰에서 긴 목록 아래에 머무르지 않도록)
   useEffect(() => window.scrollTo(0, 0), [step])
 
-  const chooseJob = (j) => {
-    setJob(j)
-    // 기본값: 모든 과업을 '한다'로 체크해 두고, 하지 않는 것만 빼게 한다(5분 안에 끝내기 위해)
-    setChecked(Object.fromEntries(j.tasks.filter(isTask).map((t) => [t.id, true])))
-    setStep('tasks')
+  // 고른 직업의 과업·판정 파일만 따로 불러온다(전 직업을 한 번에 받으면 느리다)
+  const chooseJob = (summary) => {
+    setLoadingJob(true)
+    setError('')
+    fetch(`/data/jobs/${summary.jobCd}.json`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((j) => {
+        setJob(j)
+        // 기본값: 모든 과업을 '한다'로 체크해 두고, 하지 않는 것만 빼게 한다(5분 안에 끝내기 위해)
+        setChecked(Object.fromEntries(j.tasks.filter(isTask).map((t) => [t.id, true])))
+        setStep('tasks')
+      })
+      .catch(() => setError('직업 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
+      .finally(() => setLoadingJob(false))
   }
 
   return (
     <div className="page">
       <header className="top">
         <button className="brand" onClick={() => setStep('intro')}>내 일 AI 진단</button>
-        <span className="pill">파일럿 12개 직업</span>
+        <span className="pill">{data ? `${data.meta.nJobs}개 직업` : ""}</span>
       </header>
 
       <main>
         {error && <p className="notice warn">{error}</p>}
         {step === 'intro' && <Intro onStart={() => setStep('job')} meta={data?.meta} />}
-        {step === 'job' && data && <JobPicker jobs={data.jobs} onPick={chooseJob} />}
+        {step === 'job' && data && <JobPicker jobs={data.jobs} onPick={chooseJob} busy={loadingJob} />}
         {step === 'tasks' && job && (
           <TaskCheck job={job} checked={checked} setChecked={setChecked}
             onBack={() => setStep('job')} onNext={() => setStep('result')} />
@@ -82,25 +92,37 @@ function Intro({ onStart, meta }) {
   )
 }
 
-export function JobPicker({ jobs, onPick }) {
+export function JobPicker({ jobs, onPick, busy }) {
   const [q, setQ] = useState('')
   const norm = (s) => s.replace(/\s/g, '')
-  const shown = jobs.filter((j) => norm(j.jobNm).includes(norm(q)))
+  const nq = norm(q)
+  // 직업 이름 또는 직업 분류 이름에 검색어가 들어 있으면 보여 준다
+  const matched = useMemo(
+    () => (nq ? jobs.filter((j) => norm(j.jobNm).includes(nq) || norm(j.group).includes(nq)) : jobs),
+    [jobs, nq],
+  )
+  const LIMIT = 60 // 한 번에 너무 많이 그리면 휴대폰에서 느려진다
+  const shown = matched.slice(0, LIMIT)
   return (
     <section>
       <h2>직업을 골라 주세요</h2>
-      <input className="search" placeholder="직업 이름 검색 (예: 사회복지사)" value={q}
+      <input className="search" placeholder="직업 이름이나 분야 검색 (예: 사회복지사, 간호, 회계)" value={q}
         onChange={(e) => setQ(e.target.value)} aria-label="직업 검색" />
+      <p className="muted small" aria-live="polite">
+        {nq ? `검색 결과 ${matched.length}개` : `전체 ${jobs.length}개 직업`}
+        {matched.length > LIMIT ? ` 중 앞 ${LIMIT}개만 보입니다. 검색어를 더 구체적으로 적어 보세요.` : ''}
+        {busy ? ' · 불러오는 중…' : ''}
+      </p>
       <ul className="joblist">
         {shown.map((j) => (
           <li key={j.jobCd}>
-            <button onClick={() => onPick(j)}>
-              <span>{j.jobNm}</span>
-              <small>과업 {j.tasks.filter(isTask).length}개</small>
+            <button onClick={() => onPick(j)} disabled={busy}>
+              <span>{j.jobNm}<small className="group">{j.group}</small></span>
+              <small>과업 {j.n}개</small>
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="muted">검색 결과가 없습니다. 지금은 파일럿 12개 직업만 있습니다.</li>}
+        {shown.length === 0 && <li className="muted">검색 결과가 없습니다. 직업 이름의 일부만 적어 보세요.</li>}
       </ul>
     </section>
   )
@@ -195,6 +217,7 @@ function TaskVerdicts({ tasks }) {
             {t.label === 'E2' && <span className="tag exp">AI + 업무 도구로 가능</span>}
             {t.role === '대체형' && <span className="tag">AI가 대부분 수행, 사람은 검수</span>}
             {t.role === '보조형' && <span className="tag">사람 주도, AI가 보조</span>}
+            {t.uncertain && !t.split && <span className="tag split" title="3회 중 2회 이상 확신이 낮았습니다">확신 낮음</span>}
             {t.split && <span className="tag split" title={`3회 판정: ${t.runs.join(', ')}`}>판단이 갈리는 과업</span>}
           </div>
           <p className="reason"><span className="tag ai">AI 작성</span> {t.reason}</p>

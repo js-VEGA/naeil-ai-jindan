@@ -99,3 +99,7 @@ button.appeal { font-size: .8rem; padding: 4px 10px; color: var(--muted); }
   h1 { font-size: 1.35rem; }
   .card { padding: 18px; }
 }
+
+.joblist small.group { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.joblist button { align-items: flex-start; }
+.joblist button span { text-align: left; }

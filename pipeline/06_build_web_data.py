@@ -1,0 +1,73 @@
+"""
+06_build_web_data.py — 집계된 채점 결과를 웹이 읽는 정적 JSON으로 만든다 (API 호출 없음).
+
+출력
+  web/public/data/jobs/index.json    직업 목록(검색·분류용 가벼운 파일) + 채점 메타
+  web/public/data/jobs/{jobCd}.json  직업 1개의 과업·판정·근거 (사용자가 고른 직업만 불러온다)
+왜 나누나: 전 직업을 한 파일에 담으면 약 1.5MB 라 첫 화면이 느려지고, 휴대폰 데이터도 낭비된다.
+화면 규칙: '과업아님'은 판정에서 빼되 문장은 보여 준다. 노출 비율은 화면에서 사용자가 체크한 과업 기준으로 다시 계산한다.
+"""
+import csv
+import json
+import re
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PROC = ROOT / "data" / "processed"
+OUT = ROOT / "web" / "public" / "data" / "jobs"
+
+
+def course_keyword(name: str) -> str:
+    """훈련과정 임시 검색어: '요양 보호사 및 간병인' → '요양보호사'. 과업→NCS 연결을 만들기 전까지의 임시 방편."""
+    n = re.sub(r"\(.*$", "", name)
+    n = re.split(r"\s*(?:및|·|,)\s*", n)[0]
+    return re.sub(r"\s+", "", n)[:20] or name[:20]
+
+
+def main():
+    jobs_meta = {j["jobCd"]: j for j in json.loads((ROOT / "data/raw/job_list.json").read_text("utf-8"))}
+    tasks = list(csv.DictReader(open(PROC / "tasks.csv", encoding="utf-8-sig")))
+    sc = json.loads((PROC / "scored_tasks.json").read_text("utf-8"))
+    run_meta = [r for r in json.loads((ROOT / "data/run_meta.json").read_text("utf-8"))["runs"] if r["name"] == "batch_score_jobbatch"][-1]
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
+
+    by_job = {}
+    for t in tasks:
+        by_job.setdefault(t["jobCd"], []).append(t)
+    index, n_tasks, n_files = [], 0, 0
+    for cd, ts in by_job.items():
+        m = jobs_meta[cd]
+        rows = []
+        for t in ts:
+            s = sc.get(t["task_id"])
+            if s is None:
+                raise SystemExit(f"채점 결과 없음: {t['task_id']} → python pipeline/05_aggregate.py 다시 실행")
+            rows.append({"id": t["task_id"], "text": t["task"], "label": s["label"], "role": s.get("role", ""),
+                         "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
+                         "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
+        job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]), "tasks": rows}
+        (OUT / f"{cd}.json").write_text(json.dumps(job, ensure_ascii=False, separators=(",", ":")), "utf-8")
+        valid = [r for r in rows if r["label"] != "과업아님"]
+        index.append({"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "n": len(valid)})
+        n_tasks += len(rows)
+        n_files += 1
+    index.sort(key=lambda j: (j["group"], j["jobNm"]))
+    meta = {
+        "builtAt": datetime.now().isoformat(timespec="seconds"),
+        "scorer": f"{run_meta['modelsSeen'] and list(run_meta['modelsSeen'])[0]} (엔노이아 에이전트 v{run_meta['agentVersion']}), 루브릭 v0.2, 직업 단위 묶음 3회 최빈값, 채점일 {run_meta['at'][:10]}",
+        "rubricQuestion": "같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?",
+        "source": "출처: 고용24 OpenAPI(한국고용정보원) — 직업정보 상세 '하는 일'(212D02)",
+        "nJobs": n_files, "nTasks": n_tasks,
+    }
+    (OUT / "index.json").write_text(json.dumps({"meta": meta, "jobs": index}, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    size = sum(f.stat().st_size for f in OUT.glob("*.json"))
+    groups = sorted({j["group"] for j in index})
+    print(f"직업 {n_files}개, 과업 {n_tasks}개, 분류 {len(groups)}개, 총 {size/1e6:.2f}MB (index {(OUT/'index.json').stat().st_size/1e3:.0f}KB, 직업 파일 평균 {size/n_files/1e3:.1f}KB)")
+
+
+if __name__ == "__main__":
+    main()
