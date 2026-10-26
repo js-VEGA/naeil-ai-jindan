@@ -43,6 +43,22 @@
     "same3_B": 0.951,
     "adopt_B": false
    }
+  },
+  {
+   "name": "batch_score_jobbatch",
+   "at": "2026-10-26T20:31:47",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 11403
+   },
+   "promptSha": "f941ffc6c7d9",
+   "repeats": 3,
+   "callsOk": 1476,
+   "callsError": 0,
+   "seconds": 1609,
+   "temperature": "에이전트 기본값(미지정)"
   }
  ]
 }

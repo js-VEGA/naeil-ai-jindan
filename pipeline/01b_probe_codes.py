@@ -29,7 +29,7 @@ def call(label, base, ep, params, keyname):
     return body
 
 
-b = call("215L11_word", work24.BASE_WK, "callOpenApiSvcInfo215L11.do", {"word": "회계", "limit": 3}, work24.KEY_JOBDATA)
+b = call("215L11_word", work24.BASE_WK, "callOpenApiSvcInfo215L11.do", {"word": "회계", "limit": 3, "returnType": "JSON"}, work24.KEY_JOBDATA)
 if b:
     try:
         j = json.loads(b); print("  JSON 최상위 키:", list(j)[:5], "/ result 타입:", type(j.get("result")).__name__)

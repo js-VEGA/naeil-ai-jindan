@@ -1,0 +1,16 @@
+{
+ "scored": 3801,
+ "split": 314,
+ "uncertain": 691,
+ "model_excluded": 112,
+ "prefilter_excluded": 80,
+ "jobs": 492,
+ "source": "scores_job",
+ "exposure_quartiles": [
+  0.0,
+  0.143,
+  0.333,
+  0.625,
+  1.0
+ ]
+}
