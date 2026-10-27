@@ -73,7 +73,7 @@ export default function App() {
         )}
         {step === 'result' && job && (
           <Result job={job} checked={checked} weights={weights} custom={custom} meta={data.meta}
-            onBack={() => setStep('tasks')} onRestart={() => setStep('job')} />
+            onBack={() => setStep('tasks')} onRestart={() => setStep('job')} onPickJob={chooseJob} />
         )}
       </main>
 
@@ -220,7 +220,7 @@ function CustomTask({ job, onAdd, count }) {
   )
 }
 
-export function Result({ job, checked, weights, custom, meta, onBack, onRestart }) {
+export function Result({ job, checked, weights, custom, meta, onBack, onRestart, onPickJob }) {
   const mine = [...job.tasks, ...custom].filter((t) => isTask(t) && checked[t.id])
   const exposed = mine.filter(isExposed)
   const human = mine.filter((t) => !isExposed(t))
@@ -237,28 +237,35 @@ export function Result({ job, checked, weights, custom, meta, onBack, onRestart 
       <h2>{job.jobNm} 진단 결과</h2>
 
       {/* 핵심 숫자는 '노출 과업 비율' 하나. 반드시 사람 몫 과업과 함께 보여 준다(화면 규칙) */}
-      <div className="summary">
+      <div className="summary hero">
+        <div className="big">
+          <span className="big-num">{Math.round(wRatio * 100)}<small>%</small></span>
+          <span className="big-cap">내 업무 시간 중 AI로 크게 줄일 수 있는 과업에 쓰는 비중</span>
+        </div>
         <div className="split-bar" role="img" aria-label={`AI 노출 과업 ${exposed.length}개, 사람 몫 과업 ${human.length}개`}>
           <div className="bar-exposed" style={{ flexGrow: wExposed }} />
           <div className="bar-human" style={{ flexGrow: wTotal - wExposed }} />
         </div>
-        <div className="summary-nums">
-          <div><b>{exposed.length}</b>개 <span className="muted">AI로 시간을 크게 줄일 수 있는 과업</span></div>
-          <div><b>{human.length}</b>개 <span className="muted">사람 몫으로 남는 과업</span></div>
+        <div className="tiles">
+          <div className="tile exp"><b>{exposed.length}개</b><span>AI로 시간을 크게 줄일 수 있는 과업</span></div>
+          <div className="tile hum"><b>{human.length}개</b><span>사람 몫으로 남는 과업</span></div>
         </div>
-        <p className="small"><b>시간 비중을 반영하면 약 {Math.round(wRatio * 100)}%</b>의 업무 시간이 AI로 크게 줄 수 있는 과업에 쓰입니다. 막대는 이 비중입니다.</p>
-        <p className="muted small">체크한 과업 {mine.length}개 중 노출 과업 비율(과업 수 기준) {Math.round(ratio * 100)}%.
+        <p className="muted small">시간 비중을 반영한 값이며, 과업 수 기준 노출 비율은 {Math.round(ratio * 100)}%입니다.
           {nSplit > 0 && ` 이 중 ${nSplit}개는 판단이 갈리는 과업입니다.`}
-          {' '}이 수치는 LLM 판정이라 기획안 예시(사람 판정)와 다를 수 있습니다.</p>
+          {' '}LLM 판정이라 기획안 예시(사람 판정)와 다를 수 있으며, 직업이 사라진다는 뜻이 아닙니다.</p>
       </div>
 
-      <h3>사람 몫으로 남는 과업 ({human.length})</h3>
-      <TaskVerdicts tasks={human} />
+      <Paths job={job} exposedCount={exposed.length} onPickJob={onPickJob} />
 
-      <h3>AI로 시간을 크게 줄일 수 있는 과업 ({exposed.length})</h3>
-      <TaskVerdicts tasks={exposed} />
-
-      <Paths job={job} exposedCount={exposed.length} />
+      <h3>과업별 판정과 근거</h3>
+      <details className="fold" open>
+        <summary>사람 몫으로 남는 과업 ({human.length})</summary>
+        <TaskVerdicts tasks={human} />
+      </details>
+      <details className="fold">
+        <summary>AI로 시간을 크게 줄일 수 있는 과업 ({exposed.length})</summary>
+        <TaskVerdicts tasks={exposed} />
+      </details>
 
       <p className="muted small">판정: {meta.scorer}</p>
       <div className="actions">
@@ -306,7 +313,7 @@ function AppealButton({ task }) {
 }
 
 // 경로: 기본값은 '남아서 적응'. 추천하지 않은 경로도 함께 보여 준다(화면 규칙)
-function Paths({ job, exposedCount }) {
+function Paths({ job, exposedCount, onPickJob }) {
   return (
     <section className="paths">
       <h3>다음 행동</h3>
@@ -319,7 +326,17 @@ function Paths({ job, exposedCount }) {
       </div>
       <div className="path">
         <div className="path-head"><b>인접 직업으로 이동</b><span className="tag">추천하지 않음</span></div>
-        <p className="muted">관련 직업 정보(고용24 직업정보)를 수집한 뒤 제공합니다.</p>
+        <p className="muted small">고용24 직업정보의 관련 직업과 능력·지식·업무환경 유사도로 고른 직업입니다. 노출 비율이 낮다고 더 좋은 직업이라는 뜻은 아닙니다.</p>
+        <ul className="adj">
+          {(job.adjacent || []).map((a) => (
+            <li key={a.jobCd}>
+              <div><b>{a.jobNm}</b> <span className="tag">{a.source === 'official' ? '고용24 관련 직업' : '능력 유사'}</span></div>
+              <div className="adj-bar" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></div>
+              <span className="muted small">AI 노출 과업 비율 {Math.round(a.exposure * 100)}%</span>
+              <button className="chip" onClick={() => onPickJob({ jobCd: a.jobCd })}>이 직업도 진단</button>
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="path">
         <div className="path-head"><b>새 분야로 전환</b><span className="tag">추천하지 않음</span></div>
