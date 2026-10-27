@@ -35,7 +35,12 @@ export default function App() {
   }, [])
 
   // 화면이 바뀔 때 맨 위로 (휴대폰에서 긴 목록 아래에 머무르지 않도록)
-  useEffect(() => { window.scrollTo(0, 0) }, [step])
+  // 키보드·스크린리더 사용자가 화면이 바뀐 것을 알도록 새 화면의 제목으로 포커스를 옮긴다
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    const h = document.querySelector('main h1, main h2')
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }) }
+  }, [step])
 
   // 고른 직업의 과업·판정 파일만 따로 불러온다(전 직업을 한 번에 받으면 느리다)
   const chooseJob = (summary) => {
@@ -285,6 +290,12 @@ export function Result({ job, checked, weights, custom, meta, onBack, onRestart,
           {nSplit > 0 && ` 이 중 ${nSplit}개는 판단이 갈리는 과업입니다.`}
           {' '}LLM 판정이라 기획안 예시(사람 판정)와 다를 수 있으며, 직업이 사라진다는 뜻이 아닙니다.</p>
       </div>
+
+      <p className="readme">{wRatio >= 0.7
+        ? '내가 쓰는 시간의 상당 부분이 AI 도구로 줄어들 수 있는 과업입니다. 줄어든 시간을 판단·대면·책임이 필요한 사람 몫 과업에 쓰는 방법을 먼저 살펴보세요.'
+        : wRatio >= 0.3
+          ? 'AI 도구로 줄일 수 있는 과업과 사람이 맡을 과업이 섞여 있습니다. 줄일 수 있는 과업부터 도구를 써 보고, 사람 몫 과업의 비중을 키워 가는 방향이 어울립니다.'
+          : '체크한 과업은 대부분 사람이 맡을 몫으로 판정됐습니다. 지금 하는 일을 이어 가면서 기록·문서 같은 일부 과업에 AI 도구를 더해 볼 수 있습니다.'}</p>
 
       <Paths job={job} exposedCount={exposed.length} onPickJob={onPickJob} />
 
