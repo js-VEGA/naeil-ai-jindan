@@ -35,7 +35,7 @@ export default function App() {
   }, [])
 
   // 화면이 바뀔 때 맨 위로 (휴대폰에서 긴 목록 아래에 머무르지 않도록)
-  useEffect(() => window.scrollTo(0, 0), [step])
+  useEffect(() => { window.scrollTo(0, 0) }, [step])
 
   // 고른 직업의 과업·판정 파일만 따로 불러온다(전 직업을 한 번에 받으면 느리다)
   const chooseJob = (summary) => {
@@ -351,7 +351,7 @@ function Courses({ keyword, ncs }) {
   const [state, setState] = useState({ loading: true })
   // 고른 NCS 세분류가 있으면 그 코드로, 없으면 직업명 키워드로 조회한다. 칩으로 세분류를 바꿔 볼 수 있다.
   const [sel, setSel] = useState(0)
-  useEffect(() => setSel(0), [keyword])
+  useEffect(() => { setSel(0) }, [keyword])
   const cur = ncs[sel]
   const q = cur ? `ncs=${cur.code}` : `keyword=${encodeURIComponent(keyword)}`
   useEffect(() => {
