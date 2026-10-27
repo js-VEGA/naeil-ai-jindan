@@ -62,6 +62,7 @@ export default function App() {
         <span className="pill">{data ? `${data.meta.nJobs}개 직업` : ""}</span>
       </header>
 
+      {step !== 'intro' && <Steps step={step} />}
       <main>
         {error && <p className="notice warn">{error}</p>}
         {step === 'intro' && <Intro onStart={() => setStep('job')} meta={data?.meta} />}
@@ -85,11 +86,31 @@ export default function App() {
   )
 }
 
+// 지금 어디까지 왔는지 보여 준다(처음 쓰는 사람이 '언제 끝나는지' 알 수 있어야 중간에 나가지 않는다)
+function Steps({ step }) {
+  const items = [['job', '직업 고르기'], ['tasks', '과업 체크'], ['result', '결과']]
+  const cur = items.findIndex(([k]) => k === step)
+  return (
+    <ol className="steps" aria-label="진행 단계">
+      {items.map(([k, label], i) => (
+        <li key={k} className={i === cur ? 'now' : i < cur ? 'done' : ''} aria-current={i === cur ? 'step' : undefined}>
+          <span className="n">{i + 1}</span>{label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function Intro({ onStart, meta }) {
   return (
     <section className="card intro">
       <h1>내 일에서 AI가 바꿀 부분과<br />사람이 맡을 부분을 나눠 봅니다</h1>
       <p className="lead">직업을 고르고, 실제로 하는 과업을 체크하면 과업마다 판정과 근거를 보여 드립니다. 로그인은 필요 없고 약 3분 걸립니다.</p>
+      <ol className="howto">
+        <li><b>직업 고르기</b><span>492개 직업 중 내 일과 가까운 것</span></li>
+        <li><b>과업 체크</b><span>실제로 하는 일만 남기고 시간 비중 고르기</span></li>
+        <li><b>결과 보기</b><span>AI 노출 비중, 사람 몫, 다음 행동</span></li>
+      </ol>
       <div className="notice ai">
         <strong>생성형 AI 사용 안내</strong>
         <p>이 진단의 과업 판정과 한 문장 근거는 생성형 AI(LLM)가 작성했습니다. AI가 쓴 설명에는 <span className="tag ai">AI 작성</span> 표시를 붙였습니다.
@@ -110,6 +131,9 @@ export function JobPicker({ jobs, onPick, busy }) {
     () => (nq ? jobs.filter((j) => norm(j.jobNm).includes(nq) || norm(j.group).includes(nq)) : jobs),
     [jobs, nq],
   )
+  // 처음 화면이 낯선 직업 60개로 시작하지 않도록, 흔히 찾는 직업을 위에 둔다(목록에 있는 것만)
+  const QUICK = ['회계사무원', '사회복지사', '간호사', '경리사무원', '보험모집인', '영양사', '약사', '경찰관', '웹 개발자']
+  const quick = useMemo(() => QUICK.map((n) => jobs.find((j) => j.jobNm === n)).filter(Boolean), [jobs])
   const LIMIT = 60 // 한 번에 너무 많이 그리면 휴대폰에서 느려진다
   const shown = matched.slice(0, LIMIT)
   return (
@@ -117,6 +141,12 @@ export function JobPicker({ jobs, onPick, busy }) {
       <h2>직업을 골라 주세요</h2>
       <input className="search" placeholder="직업 이름이나 분야 검색 (예: 사회복지사, 간호, 회계)" value={q}
         onChange={(e) => setQ(e.target.value)} aria-label="직업 검색" />
+      {!nq && quick.length > 0 && (
+        <div className="quick">
+          <span className="muted small">자주 찾는 직업</span>
+          {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm}</button>)}
+        </div>
+      )}
       <p className="muted small" aria-live="polite">
         {nq ? `검색 결과 ${matched.length}개` : `전체 ${jobs.length}개 직업`}
         {matched.length > LIMIT ? ` 중 앞 ${LIMIT}개만 보입니다. 검색어를 더 구체적으로 적어 보세요.` : ''}
@@ -174,8 +204,9 @@ export function TaskCheck({ job, checked, setChecked, weights, setWeights, custo
         </details>
       )}
       <CustomTask job={job} onAdd={(t) => { setCustom([...custom, t]); setChecked({ ...checked, [t.id]: true }) }} count={custom.length} />
-      <div className="actions">
-        <button className="primary" disabled={n === 0} onClick={onNext}>결과 보기 ({n}개 과업)</button>
+      <div className="stickybar">
+        <span className="muted small">{n}개 과업 선택</span>
+        <button className="primary" disabled={n === 0} onClick={onNext}>결과 보기</button>
       </div>
     </section>
   )
@@ -340,7 +371,8 @@ function Paths({ job, exposedCount, onPickJob }) {
       </div>
       <div className="path">
         <div className="path-head"><b>새 분야로 전환</b><span className="tag">추천하지 않음</span></div>
-        <p className="muted">준비 중입니다.</p>
+        <p className="muted small">다른 분야가 궁금하면 고용24 잡케어에서 관심사를 문장으로 적어 직업 추천을 받아 볼 수 있습니다(로그인 필요).</p>
+        <a className="extlink" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기 ↗</a>
       </div>
     </section>
   )
