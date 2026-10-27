@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 const SOURCE = '출처: 고용24 OpenAPI(한국고용정보원)'
 // 이의 신청 받을 주소(구글 폼 등). Vercel 환경변수 VITE_APPEAL_URL 로 넣는다. 키가 아니라 공개 주소다.
-const APPEAL_URL = import.meta.env.VITE_APPEAL_URL || ''
+const APPEAL_URL = import.meta.env.VITE_APPEAL_URL || 'https://forms.gle/7PjkdKsEPyV4f6zJ8'
 
 const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 const isTask = (t) => t.label !== '과업아님'
@@ -315,7 +315,7 @@ function Paths({ job, exposedCount }) {
         <p>{exposedCount > 0
           ? `AI로 줄일 수 있는 과업 ${exposedCount}개에 AI 도구를 써 보고, 줄어든 시간을 사람 몫 과업에 쓰는 방향입니다.`
           : '체크한 과업은 대부분 사람 몫입니다. 지금 하는 일을 이어 가며 기록·문서 업무에 AI 도구를 더해 볼 수 있습니다.'}</p>
-        <Courses keyword={job.courseKeyword} />
+        <Courses keyword={job.courseKeyword} ncs={job.ncs || []} />
       </div>
       <div className="path">
         <div className="path-head"><b>인접 직업으로 이동</b><span className="tag">추천하지 않음</span></div>
@@ -330,22 +330,33 @@ function Paths({ job, exposedCount }) {
 }
 
 // 훈련과정은 서버 함수(/api/courses)를 거쳐 조회한다. 인증키는 서버에만 있고 브라우저로 내려오지 않는다.
-function Courses({ keyword }) {
+function Courses({ keyword, ncs }) {
   const [state, setState] = useState({ loading: true })
+  // 고른 NCS 세분류가 있으면 그 코드로, 없으면 직업명 키워드로 조회한다. 칩으로 세분류를 바꿔 볼 수 있다.
+  const [sel, setSel] = useState(0)
+  useEffect(() => setSel(0), [keyword])
+  const cur = ncs[sel]
+  const q = cur ? `ncs=${cur.code}` : `keyword=${encodeURIComponent(keyword)}`
   useEffect(() => {
     let alive = true
     setState({ loading: true })
-    fetch(`/api/courses?keyword=${encodeURIComponent(keyword)}&size=5`)
+    fetch(`/api/courses?${q}&size=5`)
       .then((r) => r.json())
       .then((d) => alive && setState({ loading: false, ...d }))
       .catch(() => alive && setState({ loading: false, ok: false, courses: [] }))
     return () => { alive = false }
-  }, [keyword])
+  }, [q])
 
   const list = useMemo(() => state.courses || [], [state])
   return (
     <div className="courses">
-      <p className="small"><b>국민내일배움카드 훈련과정</b> <span className="muted">(임시 키워드 ‘{keyword}’ 검색, 앞으로 90일 안에 개강)</span></p>
+      <p className="small"><b>국민내일배움카드 훈련과정</b> <span className="muted">({cur ? 'NCS 세분류 기준' : `직업명 ‘${keyword}’ 검색`}, 앞으로 90일 안에 개강)</span></p>
+      {ncs.length > 1 && (
+        <div className="weight">
+          {ncs.map((n, i) => <button key={n.code} className={`chip${i === sel ? ' on' : ''}`} onClick={() => setSel(i)}>{n.name}</button>)}
+        </div>
+      )}
+      {ncs.length === 1 && <p className="muted small">분야: {ncs[0].name}</p>}
       {state.loading && <p className="muted small">불러오는 중…</p>}
       {!state.loading && list.length === 0 && (
         <p className="muted small">{state.ok === false ? '지금은 훈련과정을 불러올 수 없습니다.' : '조건에 맞는 과정이 없습니다.'}</p>

@@ -38,6 +38,9 @@ def main():
     by_job = {}
     for t in tasks:
         by_job.setdefault(t["jobCd"], []).append(t)
+    # 10_ncs_pick.py 가 고른 NCS 세분류(훈련과정 조회용). 없으면 빈 목록 → 화면이 직업명 키워드로 대체한다.
+    picks = json.loads((PROC / "ncs_picks.json").read_text("utf-8"))
+    ncs_name = {c: v["name"] for c, v in json.loads((PROC / "ncs_catalog.json").read_text("utf-8"))["세분류"].items()}
     index, n_tasks, n_files = [], 0, 0
     for cd, ts in by_job.items():
         m = jobs_meta[cd]
@@ -49,7 +52,8 @@ def main():
             rows.append({"id": t["task_id"], "text": t["task"], "label": s["label"], "role": s.get("role", ""),
                          "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
-        job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]), "tasks": rows}
+        job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]),
+               "ncs": [{"code": c, "name": ncs_name.get(c, c)} for c in picks.get(cd, [])], "tasks": rows}
         (OUT / f"{cd}.json").write_text(json.dumps(job, ensure_ascii=False, separators=(",", ":")), "utf-8")
         valid = [r for r in rows if r["label"] != "과업아님"]
         index.append({"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "n": len(valid)})
