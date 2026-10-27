@@ -139,7 +139,7 @@ export function JobPicker({ jobs, onPick, busy }) {
   return (
     <section>
       <h2>직업을 골라 주세요</h2>
-      <input className="search" placeholder="직업 이름이나 분야 검색 (예: 사회복지사, 간호, 회계)" value={q}
+      <input className="search" placeholder="직업 검색 (예: 간호, 회계)" value={q}
         onChange={(e) => setQ(e.target.value)} aria-label="직업 검색" />
       {!nq && quick.length > 0 && (
         <div className="quick">
