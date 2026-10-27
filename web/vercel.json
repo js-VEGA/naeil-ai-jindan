@@ -11,6 +11,14 @@
     "api/score.py": {
       "maxDuration": 30,
       "includeFiles": "api/_score_prompt.*"
+    },
+    "api/context.py": {
+      "maxDuration": 60,
+      "includeFiles": "api/_*"
+    },
+    "api/review.py": {
+      "maxDuration": 40,
+      "includeFiles": "api/_*"
     }
   },
   "headers": [
