@@ -26,7 +26,15 @@ const shortName = (s) => {
   return t.length > 22 ? `${t.slice(0, 21)}…` : t
 }
 const kindOf = (t) => (t.notMine ? 'away' : !isExposed(t) ? 'human' : t.role === '보조형' ? 'assist' : 'major')
-const KIND_TEXT = { major: 'AI가 대부분 하고 사람은 검수', assist: '사람이 주도하고 AI가 보조', human: '사람 몫', away: '내 일 아님' }
+const KIND_TEXT = { major: 'AI 중심 · AI가 대부분 하고 사람은 검수', assist: 'AI 보조 · 사람이 하고 AI가 거듦', human: '사람 몫', away: '내 일 아님' }
+// 방 안에 짧게 쓰는 이름과, 방을 눌렀을 때 보이는 한 줄 설명(두 종류가 헷갈린다는 사용자 피드백으로 추가)
+const KIND_SHORT = { major: 'AI 중심', assist: 'AI 보조', human: '사람 몫', away: '' }
+const KIND_EXPLAIN = {
+  major: '빗금이 방 전체를 덮어요. AI가 초안이나 처리를 대부분 하고, 사람은 확인하고 책임지는 일이에요.',
+  assist: '빗금이 방 아래쪽에만 있어요. 일은 사람이 주도하고, AI는 검색·계산·초안으로 거들어요.',
+  human: '빗금이 없어요. 현장 판단, 대면, 몸으로 하는 일처럼 AI로 시간을 절반 넘게 줄이기 어려운 일이에요.',
+  away: '내 상황에서는 내가 하지 않는 일이라 시간 계산에서 뺐어요.',
+}
 const fmtHours = (h) => {
   const m = Math.round((h * 60) / 5) * 5
   return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`
@@ -384,7 +392,7 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey }) {
             aria-label={`${t.text} · ${KIND_TEXT[k]} · ${fmtHours(hOf(t))}${t.changed ? ' · 개정됨' : ''}`}
             aria-pressed={sel === t.id} onClick={() => onPick(t.id)}>
             {!tiny && <span className="room-name">{(t.short || shortName(t.text))}</span>}
-            <span className="room-h">{fmtHours(hOf(t))}{!tiny && t.split ? ' · 판단 갈림' : ''}{!tiny && t.custom ? ' · 검증 전' : ''}</span>
+            <span className="room-h">{fmtHours(hOf(t))}{!tiny && KIND_SHORT[k] ? ` · ${KIND_SHORT[k]}` : ''}{!tiny && t.split ? ' · 판단 갈림' : ''}{!tiny && t.custom ? ' · 검증 전' : ''}</span>
             {t.changed && <span className="rev">△{t.rev}</span>}
           </button>
         )
@@ -396,8 +404,8 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey }) {
 function Legend() {
   return (
     <ul className="legend">
-      <li><i className="sw major" />AI가 대부분, 사람은 검수</li>
-      <li><i className="sw assist" />사람 주도, AI 보조</li>
+      <li><i className="sw major" />AI 중심: 방 전체에 빗금</li>
+      <li><i className="sw assist" />AI 보조: 아래쪽만 빗금</li>
       <li><i className="sw human" />사람 몫</li>
       <li><span className="rev">△</span>내 상황·재심으로 바뀜</li>
     </ul>
@@ -430,6 +438,7 @@ function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
         <p className="detail-kind">{KIND_TEXT[k]}{t.split && ' · 3번 판정 중 갈림'}{t.custom && ' · 검증 전 판정'}</p>
         <button className="x" onClick={onClose}>닫기</button>
       </div>
+      <p className="role-explain">{KIND_EXPLAIN[k]}</p>
       <p className="detail-task">{t.text}</p>
       <p className="reason"><span className="tag ai">AI 작성</span> {cleanReason(t.reason)}</p>
       {t.changed && t.before && (

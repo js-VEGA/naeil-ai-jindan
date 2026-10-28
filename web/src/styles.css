@@ -68,7 +68,7 @@ textarea::placeholder, .search::placeholder { color: var(--ink-2); opacity: .8; 
 .lead { margin-top: 14px; color: var(--ink-2); font-size: 1.02rem; max-width: 34em; }
 .sample { position: relative; margin: 26px 0 30px; height: 168px; background: var(--ink); padding: var(--wall); display: grid; gap: var(--wall);
   grid-template-columns: 1.5fr 1fr 1fr .7fr; grid-template-rows: 1fr 1fr; }
-.sample .room { position: static; animation: none; display: flex; align-items: flex-end; padding: 8px; }
+.sample .room { position: relative; animation: none; display: flex; align-items: flex-end; padding: 8px; }
 .sample .room span { font-size: .8rem; font-weight: 700; background: var(--room); padding: 0 5px; }
 .sp-a { grid-column: 1; grid-row: 1 / 3; } .sp-b { grid-column: 2 / 5; grid-row: 1; } .sp-c { grid-column: 2; grid-row: 2; }
 .sp-d { grid-column: 3; grid-row: 2; } .sp-e { grid-column: 4; grid-row: 2; }
@@ -107,7 +107,9 @@ textarea::placeholder, .search::placeholder { color: var(--ink-2); opacity: .8; 
   display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 4px; overflow: hidden;
   background-color: var(--room); color: var(--ink); animation: draw .36s cubic-bezier(.2, .7, .2, 1) both; }
 .room.major { background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 2px, transparent 2px 9px); }
-.room.assist { background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 1px, transparent 1px 13px); }
+/* AI 중심은 방 전체, AI 보조는 아래쪽 38%만 빗금: 같은 빗금의 '양'으로 구분해 한눈에 달라 보이게 한다 */
+.room.assist::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 38%;
+  background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 2px, transparent 2px 9px); border-top: 2px solid var(--ink); pointer-events: none; }
 .room.away { background: var(--paper); border-style: dashed; border-color: var(--dash); }
 .room.split::after { content: ''; position: absolute; inset: 5px; border: 1.5px dotted var(--ink-2); pointer-events: none; }
 .room.sel { outline: 3px solid var(--cobalt); outline-offset: -6px; z-index: 2; }
@@ -124,7 +126,7 @@ textarea::placeholder, .search::placeholder { color: var(--ink-2); opacity: .8; 
 .legend .rev { min-width: 18px; height: 18px; font-size: .65rem; }
 .sw { display: inline-block; width: 16px; height: 16px; border: 1.5px solid var(--ink); background-color: var(--room); flex: none; }
 .sw.major { background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 2px, transparent 2px 6px); }
-.sw.assist { background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 1px, transparent 1px 8px); }
+.sw.assist { background-image: repeating-linear-gradient(-45deg, var(--hatch) 0 2px, transparent 2px 6px); background-size: 100% 40%; background-repeat: no-repeat; background-position: bottom; }
 .sw.away { background: var(--paper); border-style: dashed; border-color: var(--dash); }
 
 .tip { margin-top: 16px; font-size: .9rem; color: var(--ink-2); }
@@ -195,3 +197,5 @@ textarea::placeholder, .search::placeholder { color: var(--ink-2); opacity: .8; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.role-explain { margin-top: 6px; font-size: .88rem; color: var(--ink-2); }
