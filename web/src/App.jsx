@@ -192,7 +192,7 @@ function SamplePlan() {
 }
 
 // ───────────────────────── 평면도 화면 ─────────────────────────
-const TABS = [['result', '결과'], ['me', '내 상황'], ['info', '직업 정보'], ['next', '다음 행동']]
+const TABS = [['result', '결과'], ['day', '내 하루'], ['me', '내 상황'], ['info', '직업 정보'], ['next', '다음 행동']]
 
 // 평면도 화면: 한 화면에 하나의 일만 보이도록 탭 4개로 나눴다(결과, 내 상황, 직업 정보, 다음 행동).
 // 탭 안의 내용은 처음 열 때 한 번 만들고 그 뒤엔 숨기기만 해서, 적던 글이나 만든 계획이 탭을 옮겨도 남는다.
@@ -210,6 +210,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const [view, setView] = useState('general') // general | mine
   const [reviews, setReviews] = useState({}) // 과업 id → 재심 결과(반영한 것만)
   const [hours, setHours] = useState(8)
+  const [after, setAfter] = useState(false) // false: 지금의 하루 / true: AI 도구를 쓴 뒤(빗금 방이 줄고 빈 방이 생긴다)
   const [sel, setSel] = useState(null)
 
   const go = (t) => {
@@ -240,6 +241,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const exposed = inPlan.filter(isExposed)
   const freed = exposed.reduce((a, t) => a + hOf(t) / 2, 0) // 판정 기준이 '절반 이상 단축'이라 절반만 센다
   const selected = tasks.find((t) => t.id === sel)
+  const touched = hours !== 8 || Object.keys(weights).length > 0 // 사용자가 하루 시간을 직접 맞췄는지
   const changedCount = tasks.filter((t) => t.changed).length
 
   return (
@@ -259,15 +261,14 @@ function Plan({ job, meta, onBack, onPickJob }) {
       <div className="panel" hidden={tab !== 'result'}>
         <div className="hero">
           {inPlan.length === 0
-            ? <p className="big-claim">남은 방이 없어요. ‘내 상황’ 탭에서 방을 되살려 주세요.</p>
+            ? <p className="big-claim">남은 방이 없어요. ‘내 하루’ 탭에서 일을 다시 넣어 주세요.</p>
             : <p className="big-claim">하루 {hours}시간 중 <mark>약 {fmtHours(freed)}</mark>이 비워질 수 있어요</p>}
           <p className="sub-claim">빗금 방 {exposed.length}개는 AI 도구로 시간을 절반 넘게 줄일 수 있어요. 그 절반을 비는 시간으로 셌어요.</p>
-          <div className="hours" role="group" aria-label="하루 근무 시간">
-            <span>하루 근무</span>
-            {DAY_HOURS.map((h) => (
-              <button key={h} className={`chip${h === hours ? ' on' : ''}`} aria-pressed={h === hours} onClick={() => setHours(h)}>{h}시간</button>
-            ))}
+          <div className="seg after-seg" role="group" aria-label="하루 보기">
+            <button className={!after ? 'on' : ''} aria-pressed={!after} onClick={() => setAfter(false)}>지금의 하루</button>
+            <button className={after ? 'on' : ''} aria-pressed={after} onClick={() => setAfter(true)}>AI 도구를 쓴 뒤</button>
           </div>
+          {!touched && <p className="assume">방 크기는 모든 일을 같은 시간으로 가정한 거예요. <button className="linklike" onClick={() => go('day')}>내 하루에 맞추기</button></p>}
         </div>
         <div className="result-grid">
           <div className="plan-col">
@@ -292,9 +293,10 @@ function Plan({ job, meta, onBack, onPickJob }) {
                   </div>
                   {guess.phase === 'revealed' && <GuessSummary rooms={inPlan} answers={guess.answers} onRetry={() => setGuess({ phase: 'guessing', answers: {} })} />}
                   {layout === 'plan'
-                    ? <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={setSel} drawKey={`${view}-${ctx.status}-${guess.phase}`} guess={guess} />
+                    ? <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={setSel} drawKey={`${view}-${ctx.status}-${guess.phase}-${after}`} guess={guess}
+                        after={after} freed={freed} onFree={() => go('next')} />
                     : <DayFlow rooms={inPlan} hOf={hOf} hours={hours} sel={sel} onPick={setSel} guess={guess} />}
-                  <Legend showGuess={guess.phase === 'revealed'} />
+                  <Legend showGuess={guess.phase === 'revealed'} after={after && layout === 'plan'} />
                   {!selected && <p className="tip">방을 눌러 보세요. 판정 근거를 보고, 시간을 고치고, 다르다고 생각하면 바로 다시 판단받을 수 있어요.</p>}
                 </>
               )}
@@ -314,10 +316,43 @@ function Plan({ job, meta, onBack, onPickJob }) {
         </div>
       </div>
 
+      {visited.day && (
+        <div className="panel" hidden={tab !== 'day'}>
+          <section className="dayset">
+            <h2>내 하루에 맞춰요</h2>
+            <p className="lead-s">같은 직업이어도 하루를 쓰는 모습은 달라요. 시간을 맞추면 평면도의 방 크기가 바뀌어요.</p>
+            <div className="hours" role="group" aria-label="하루 근무 시간">
+              <span>하루 근무</span>
+              {DAY_HOURS.map((h) => (
+                <button key={h} className={`chip${h === hours ? ' on' : ''}`} aria-pressed={h === hours} onClick={() => setHours(h)}>{h}시간</button>
+              ))}
+            </div>
+            <ul className="wlist">
+              {tasks.map((t) => (
+                <li key={t.id}>
+                  <p className="wname">{t.short || shortName(t.text)}{t.notMine && <em>, 내 상황상 내 일 아님</em>}</p>
+                  {t.notMine
+                    ? <p className="fine">내 상황 탭에서 뺐어요</p>
+                    : (
+                      <div className="wchips" role="group" aria-label={`${t.short || shortName(t.text)}에 쓰는 시간`}>
+                        {WEIGHTS.map(([v, label]) => (
+                          <button key={v} className={`chip${wOf(t.id) === v ? ' on' : ''}`} aria-pressed={wOf(t.id) === v}
+                            onClick={() => setWeights({ ...weights, [t.id]: v })}>{label}</button>
+                        ))}
+                      </div>
+                    )}
+                </li>
+              ))}
+            </ul>
+            <button className="primary" onClick={() => go('result')}>평면도로 돌아가기</button>
+          </section>
+          <CustomTask job={job} count={custom.length} onAdd={(t) => setCustom([...custom, t])} />
+        </div>
+      )}
+
       {visited.me && (
         <div className="panel" hidden={tab !== 'me'}>
           <ContextBox job={job} base={[...base, ...custom]} ctx={ctx} setCtx={setCtx} onDone={() => { setView('mine'); go('result') }} />
-          <CustomTask job={job} count={custom.length} onAdd={(t) => setCustom([...custom, t])} />
           {changedCount > 0 && (
             <section className="revs">
               <h2>개정 이력</h2>
@@ -333,19 +368,6 @@ function Plan({ job, meta, onBack, onPickJob }) {
                   </li>
                 ))}
               </ol>
-            </section>
-          )}
-          {off.length > 0 && (
-            <section className="off">
-              <h2>하지 않는 일 <span className="count">{off.length}</span></h2>
-              <ul>
-                {off.map((t) => (
-                  <li key={t.id}>
-                    <span>{t.short || shortName(t.text)}{t.notMine && <em>, 내 상황상 내 일 아님</em>}</span>
-                    {!t.notMine && <button className="linklike" onClick={() => setWeights({ ...weights, [t.id]: 2 })}>되살리기</button>}
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
         </div>
@@ -415,7 +437,7 @@ function squarify(items) {
   return out
 }
 
-function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess }) {
+function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess, after, freed, onFree }) {
   const box = useRef(null)
   const [W, setW] = useState(340)
   // 평면도 폭을 화면 폭에 맞춘다(휴대폰·PC 모두). ResizeObserver: 요소 크기가 바뀌면 알려 주는 브라우저 기능
@@ -428,24 +450,39 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess }) {
     return () => ro.disconnect()
   }, [])
   const H = Math.max(360, Math.round(W * (W > 700 ? 0.78 : rooms.length <= 3 ? 0.8 : 1.15)))
-  const rects = squarify(rooms.map((t) => ({ id: t.id, v: hOf(t) || 0.0001, t })))
+  // 'AI 도구를 쓴 뒤': 노출된 방은 절반으로 줄고, 줄어든 만큼 '비는 시간' 방이 생긴다(하루 전체 면적은 그대로).
+  const vOf = (t) => (after && isExposed(t) ? hOf(t) / 2 : hOf(t))
+  const items = rooms.map((t) => ({ id: t.id, v: vOf(t) || 0.0001, t }))
+  if (after && freed > 0) items.push({ id: '__free', v: freed, free: true })
+  const rects = squarify(items)
   if (!rooms.length) return <div className="floor empty" ref={box} />
   return (
     <div className="floor" ref={box} style={{ height: H }} role="group" aria-label="내 일 평면도. 방을 누르면 자세히 볼 수 있어요">
       {rects.map((r, i) => {
         const pw = r.w * W
         const ph = r.h * H
-        const tiny = pw < 74 || ph < 50
+        const tiny = pw < 88 || ph < 56
+        if (r.free) {
+          return (
+            <button key={`${drawKey}-free`} className="room free"
+              style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`, animationDelay: `${i * 45}ms` }}
+              aria-label={`비는 시간 ${fmtHours(freed)}. 이 시간으로 무엇을 할지 보러 가요`} onClick={onFree}>
+              <span className="free-h">{fmtHours(freed)}</span>
+              {!tiny && <span className="free-say">비는 시간</span>}
+              {!tiny && <span className="free-go">무엇을 할까요</span>}
+            </button>
+          )
+        }
         const t = r.t
         const k = kindOf(t)
         const miss = isMiss(t, guess)
         return (
           <button key={`${drawKey}-${t.id}`} className={`room ${k}${sel === t.id ? ' sel' : ''}${t.split ? ' split' : ''}${miss ? ' miss' : ''}`}
             style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`, animationDelay: `${i * 45}ms` }}
-            aria-label={`${t.text}, ${KIND_TEXT[k]}, ${fmtHours(hOf(t))}${t.changed ? ', 개정됨' : ''}`}
+            aria-label={`${t.text}, ${KIND_TEXT[k]}, ${fmtHours(vOf(t))}${t.changed ? ', 개정됨' : ''}`}
             aria-pressed={sel === t.id} onClick={() => onPick(t.id)}>
             {!tiny && <span className="room-name">{(t.short || shortName(t.text))}</span>}
-            <span className="room-h">{fmtHours(hOf(t))}{!tiny && KIND_SHORT[k] ? `, ${KIND_SHORT[k]}` : ''}{!tiny && t.split ? ', 판단 갈림' : ''}{!tiny && t.custom ? ', 검증 전' : ''}</span>
+            <span className="room-h">{fmtHours(vOf(t))}{!tiny && KIND_SHORT[k] ? `, ${KIND_SHORT[k]}` : ''}{!tiny && t.split ? ', 판단 갈림' : ''}{!tiny && t.custom ? ', 검증 전' : ''}</span>
             {t.changed && <span className="rev">△{t.rev}</span>}
             {miss && <span className="miss-mark" aria-hidden="true">◇</span>}
           </button>
@@ -624,9 +661,10 @@ function PlanBuilder({ job, freed, courses, plan }) {
   )
 }
 
-function Legend({ showGuess }) {
+function Legend({ showGuess, after }) {
   return (
     <ul className="legend">
+      {after && <li><i className="sw free" />비는 시간(줄어든 만큼)</li>}
       <li><i className="sw major" />AI 중심: 방 전체에 빗금</li>
       <li><i className="sw assist" />AI 보조: 아래쪽만 빗금</li>
       <li><i className="sw human" />사람 몫</li>

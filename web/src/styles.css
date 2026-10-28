@@ -365,3 +365,22 @@ textarea, .search { font-size: 17px; }
 .big-claim { font-size: clamp(1.8rem, 6.4vw, 2.6rem); }
 .hero { margin: 12px 0 20px; }
 @media (min-width: 900px) { .tabs { margin: 16px 0 4px; } .floor { min-height: 480px; } }
+
+/* 2026-10-28 밤: '비는 시간' 방, 내 하루 탭, 탭 5개 */
+.room.free { background: var(--paper); border: 3px dotted var(--cobalt); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; text-align: center; color: var(--cobalt); }
+.free-h { font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: 900; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.free-say { font-size: 1rem; font-weight: 700; }
+.free-go { font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; }
+.sw.free { background: var(--paper); border: 2px dotted var(--cobalt); }
+.after-seg { margin: 16px 0 0; }
+.after-seg button { min-height: 48px; padding: 0 18px; }
+.assume { margin-top: 12px; font-size: .95rem; color: var(--ink-2); }
+.dayset .hours { margin: 16px 0 8px; }
+.wlist { list-style: none; padding: 0; margin: 8px 0 24px; border-top: 1px solid var(--line); }
+.wlist li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.wname { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+.wname em { font-style: normal; font-weight: 400; color: var(--ink-2); font-size: .9rem; }
+.wchips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs { grid-template-columns: repeat(5, 1fr); }
+.tabs button { font-size: .95rem; padding: 0 2px; }
+@media (min-width: 900px) { .tabs { grid-template-columns: repeat(5, auto); } .tabs button { font-size: 1rem; padding: 0 28px; } }
