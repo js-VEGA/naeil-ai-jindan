@@ -247,7 +247,7 @@ textarea::placeholder, .search::placeholder { color: var(--ink-2); opacity: .8; 
 
 /* 기능 E: 90일 계획 */
 .plan90 { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--line); }
-.plan90 h4 { font-size: .98rem; font-weight: 700; margin: 0 0 8px; }
+.plan90 h3 { font-size: .98rem; font-weight: 700; margin: 0 0 8px; }
 .plan90 .secondary { margin-top: 8px; }
 .plan90-sum { font-weight: 700; margin-bottom: 8px; }
 .plan90-body > ol { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
@@ -337,7 +337,7 @@ textarea, .search { font-size: 17px; }
 .adj-name { font-size: 1.15rem; }
 .courses-head { font-size: 1.1rem; }
 .courses li a { font-size: 1.05rem; }
-.plan90 h4 { font-size: 1.25rem; }
+.plan90 h3 { font-size: 1.25rem; }
 
 @media (min-width: 900px) {
   .tabs { position: static; grid-template-columns: repeat(4, auto); justify-content: start; margin: 24px 0 8px; padding: 0; border-top: 0; border-bottom: 3px solid var(--ink); }
@@ -393,3 +393,5 @@ textarea, .search { font-size: 17px; }
   .sample .room span { font-size: 1rem; }
 }
 @media (min-width: 900px) { .page:not(.wide) { max-width: 1040px; } .home-head h1 { font-size: 3rem; } }
+.ctx-nudge { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--cobalt); }
+.ctx-nudge p { font-size: 1.05rem; margin-bottom: 12px; }

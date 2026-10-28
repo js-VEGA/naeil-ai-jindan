@@ -213,6 +213,14 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const [after, setAfter] = useState(false) // false: 지금의 하루 / true: AI 도구를 쓴 뒤(빗금 방이 줄고 빈 방이 생긴다)
   const [sel, setSel] = useState(null)
 
+  // Esc 로 방 상세를 닫는다(키보드 사용자). 정리 함수는 반드시 함수를 돌려준다(예전 흰 화면 버그 방지)
+  useEffect(() => {
+    if (sel === null) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') setSel(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sel])
+
   const go = (t) => {
     setTab(t)
     setVisited((v) => ({ ...v, [t]: true }))
@@ -297,6 +305,12 @@ function Plan({ job, meta, onBack, onPickJob }) {
                         after={after} freed={freed} onFree={() => go('next')} />
                     : <DayFlow rooms={inPlan} hOf={hOf} hours={hours} sel={sel} onPick={setSel} guess={guess} />}
                   <Legend showGuess={guess.phase === 'revealed'} after={after && layout === 'plan'} />
+                  {ctx.status !== 'done' && (
+                    <div className="ctx-nudge">
+                      <p>이 시간은 전산화된 보통 직장을 가정한 값이에요. 종이 서류나 전화 응대가 많은 현장이면 더 줄어들 수 있어요.</p>
+                      <button className="secondary" onClick={() => go('me')}>내 상황 적어서 다시 그리기</button>
+                    </div>
+                  )}
                   {!selected && <p className="tip">방을 눌러 보세요. 판정 근거를 보고, 시간을 고치고, 다르다고 생각하면 바로 다시 판단받을 수 있어요.</p>}
                 </>
               )}
@@ -625,7 +639,7 @@ function PlanBuilder({ job, freed, courses, plan }) {
   const linkOf = (id) => (courses || []).find((c) => `${c.trprId}-${c.trprDegr}` === id)
   return (
     <div className="plan90">
-      <h4>90일 계획 초안</h4>
+      <h3>90일 계획 초안</h3>
       {st.status !== 'done' && (
         <>
           <p className="fine">비워지는 시간과 방 구성{plan.ctxText ? ', 적어 주신 내 상황' : ''}으로 AI가 3단계 계획 초안을 써요. 위 훈련과정 중에서만 골라요.</p>
