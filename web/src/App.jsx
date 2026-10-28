@@ -1,218 +1,533 @@
-// 화면 흐름: 시작(AI 사용 안내) → 직업 선택 → 과업 체크 → 판정 결과
+// 화면 흐름: 첫 화면(직업 고르기 + AI 사용 안내) → 내 일 평면도(방을 눌러 고치기, 내 상황 반영, 재심, 다음 행동)
+// 디자인 규칙은 docs/DESIGN.md. 평면도가 결과 그림이자 입력 도구다(예전의 체크 목록 화면을 대신한다).
 // React 개념 메모
-// - useState: 화면이 기억하는 값(지금 단계, 고른 직업 등). 값이 바뀌면 화면이 다시 그려진다.
-// - useEffect: 화면이 그려진 '뒤에' 할 일(데이터 불러오기 등).
-// - 컴포넌트: 화면 조각을 만드는 함수. <JobPicker ... /> 처럼 태그로 쓴다.
-import { useEffect, useMemo, useState } from 'react'
+// - useState: 화면이 기억하는 값. 바뀌면 화면이 다시 그려진다.
+// - useEffect: 화면이 그려진 '뒤에' 할 일(데이터 불러오기 등). 정리 함수 말고는 아무것도 돌려주지 않는다.
+// - useMemo: 계산 결과를 기억해 두고, 재료가 바뀔 때만 다시 계산한다.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 const SOURCE = '출처: 고용24 OpenAPI(한국고용정보원)'
-// 이의 신청 받을 주소(구글 폼 등). Vercel 환경변수 VITE_APPEAL_URL 로 넣는다. 키가 아니라 공개 주소다.
+// 이의 신청 받을 주소(구글 폼). Vercel 환경변수 VITE_APPEAL_URL 로 바꿀 수 있다. 키가 아니라 공개 주소다.
 const APPEAL_URL = import.meta.env.VITE_APPEAL_URL || 'https://forms.gle/7PjkdKsEPyV4f6zJ8'
+const QUICK = ['회계사무원', '사회복지사', '간호사', '경리사무원', '보험모집인', '영양사', '약사', '경찰관', '웹 개발자']
+// 시간 비중: 많이 3, 보통 2, 적게 1, 안 해요 0(평면도에서 빠진다)
+const WEIGHTS = [[3, '많이'], [2, '보통'], [1, '적게'], [0, '안 해요']]
+const DAY_HOURS = [6, 8, 10]
+// 새 표본 100과업 검증(eval/new100_report.md): 사람과 AI의 노출 판정 비교. 화면에 숨기지 않는다.
+const CHECK = { n: 100, agree: 78, human: 28, ai: 38 }
 
-const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 const isTask = (t) => t.label !== '과업아님'
+const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 // AI 근거 문장에 가끔 섞이는 내부 라벨(E0/E1/E2)은 사용자에게 의미가 없어 풀어서 보여 준다
 const cleanReason = (s) => (s || '').replace(/\bE0\b/g, '사람 몫').replace(/\bE1\b/g, 'AI 단독').replace(/\bE2\b/g, 'AI+도구')
-// 시간 비중: 많이 3, 보통 2, 적게 1 (사용자가 고른다). 노출 비중을 과업 수와 시간 비중 두 가지로 보여 준다
-const WEIGHTS = { 3: '많이', 2: '보통', 1: '적게' }
+// 방 이름: 과업 문장의 첫 마디(쉼표·'하고' 앞)만. 전체 문장은 방을 누르면 보인다
+const shortName = (s) => {
+  const t = (s || '').replace(/^\[[^\]]*\]\s*/, '').split(/[,，]|하고 |하며 |하여 /)[0].replace(/[.。]$/, '').trim()
+  return t.length > 22 ? `${t.slice(0, 21)}…` : t
+}
+const kindOf = (t) => (t.notMine ? 'away' : !isExposed(t) ? 'human' : t.role === '보조형' ? 'assist' : 'major')
+const KIND_TEXT = { major: 'AI가 대부분 하고 사람은 검수', assist: '사람이 주도하고 AI가 보조', human: '사람 몫', away: '내 일 아님' }
+const fmtHours = (h) => {
+  const m = Math.round((h * 60) / 5) * 5
+  return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`
+}
 
 export default function App() {
   const [data, setData] = useState(null) // 직업 목록(가벼운 index)과 채점 메타
   const [error, setError] = useState('')
   const [loadingJob, setLoadingJob] = useState(false)
-  const [step, setStep] = useState('intro') // intro → job → tasks → result
   const [job, setJob] = useState(null)
-  const [checked, setChecked] = useState({}) // 과업 id → 체크 여부
-  const [weights, setWeights] = useState({}) // 과업 id → 시간 비중(1~3, 기본 2)
-  const [custom, setCustom] = useState([]) // 직접 입력한 과업(서버에 저장하지 않고 이 화면에만 있다)
 
   // 직업 목록(정적 JSON, 약 55KB)을 한 번 불러온다. 서버에 아무것도 보내지 않는다.
   useEffect(() => {
     fetch('/data/jobs/index.json')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
       .then(setData)
-      .catch(() => setError('데이터를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
+      .catch(() => setError('직업 목록을 불러오지 못했어요. 새로고침해 주세요.'))
   }, [])
 
-  // 화면이 바뀔 때 맨 위로 (휴대폰에서 긴 목록 아래에 머무르지 않도록)
-  // 키보드·스크린리더 사용자가 화면이 바뀐 것을 알도록 새 화면의 제목으로 포커스를 옮긴다
+  // 화면이 바뀌면 맨 위로, 그리고 새 화면 제목으로 포커스를 옮긴다(키보드·스크린리더 사용자도 바뀐 걸 알 수 있게)
   useEffect(() => {
     window.scrollTo(0, 0)
-    const h = document.querySelector('main h1, main h2')
+    const h = document.querySelector('main h1')
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }) }
-  }, [step])
+  }, [job])
 
   // 고른 직업의 과업·판정 파일만 따로 불러온다(전 직업을 한 번에 받으면 느리다)
-  const chooseJob = (summary) => {
+  const loadJob = (jobCd) => {
     setLoadingJob(true)
     setError('')
-    fetch(`/data/jobs/${summary.jobCd}.json`)
+    fetch(`/data/jobs/${jobCd}.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-      .then((j) => {
-        setJob(j)
-        // 기본값: 모든 과업을 '한다'로 체크해 두고, 하지 않는 것만 빼게 한다(5분 안에 끝내기 위해)
-        setChecked(Object.fromEntries(j.tasks.filter(isTask).map((t) => [t.id, true])))
-        setWeights({})
-        setCustom([])
-        setStep('tasks')
-      })
-      .catch(() => setError('직업 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
+      .then(setJob)
+      .catch(() => setError('직업 정보를 불러오지 못했어요. 잠시 뒤 다시 골라 주세요.'))
       .finally(() => setLoadingJob(false))
   }
+  // 주소 끝(#/K000007487)에 직업 코드를 둔다. 휴대폰 '뒤로' 버튼이 사이트를 떠나지 않고 첫 화면으로 돌아오고,
+  // 같은 직업 평면도를 주소로 다시 열 수 있다. 코드만 들어가고 사용자가 적은 내용은 주소에 넣지 않는다.
+  useEffect(() => {
+    const sync = () => {
+      const m = window.location.hash.match(/^#\/(K\d{9})$/)
+      if (m) loadJob(m[1])
+      else setJob(null)
+    }
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  const chooseJob = (summary) => { window.location.hash = `/${summary.jobCd}` }
+  const goHome = () => { if (window.location.hash) window.location.hash = ''; setJob(null) }
 
   return (
     <div className="page">
       <header className="top">
-        <button className="brand" onClick={() => setStep('intro')}>내 일 AI 진단</button>
-        <span className="pill">{data ? `${data.meta.nJobs}개 직업` : ""}</span>
+        <button className="wordmark" onClick={goHome} aria-label="처음 화면으로">
+          <PlanGlyph />내 일 평면도
+        </button>
+        <span className="top-note">AI 진단 · 로그인 없음</span>
       </header>
-
-      {step !== 'intro' && <Steps step={step} />}
       <main>
-        {error && <p className="notice warn">{error}</p>}
-        {step === 'intro' && <Intro onStart={() => setStep('job')} meta={data?.meta} />}
-        {step === 'job' && data && <JobPicker jobs={data.jobs} onPick={chooseJob} busy={loadingJob} />}
-        {step === 'tasks' && job && (
-          <TaskCheck job={job} checked={checked} setChecked={setChecked} weights={weights} setWeights={setWeights}
-            custom={custom} setCustom={setCustom}
-            onBack={() => setStep('job')} onNext={() => setStep('result')} />
-        )}
-        {step === 'result' && job && (
-          <Result job={job} checked={checked} weights={weights} custom={custom} meta={data.meta}
-            onBack={() => setStep('tasks')} onRestart={() => setStep('job')} onPickJob={chooseJob} />
-        )}
+        {error && <p className="alert" role="alert">{error}</p>}
+        {!job && <Home jobs={data?.jobs} meta={data?.meta} onPick={chooseJob} busy={loadingJob} />}
+        {job && <Plan key={job.jobCd} job={job} meta={data?.meta} onBack={goHome} onPickJob={chooseJob} />}
       </main>
-
       <footer className="foot">
         <p>{SOURCE}</p>
-        <p>과업 판정은 생성형 AI(LLM)가 했습니다. 직업의 미래를 예측하는 것이 아니라, 과업별 잠재 노출을 보여 줍니다.</p>
+        <p>과업 판정은 생성형 AI(LLM)가 했어요. 직업의 미래를 예측하지 않고, 과업마다 AI로 시간을 줄일 수 있는지를 보여 줘요.</p>
       </footer>
     </div>
   )
 }
 
-// 지금 어디까지 왔는지 보여 준다(처음 쓰는 사람이 '언제 끝나는지' 알 수 있어야 중간에 나가지 않는다)
-function Steps({ step }) {
-  const items = [['job', '직업 고르기'], ['tasks', '과업 체크'], ['result', '결과']]
-  const cur = items.findIndex(([k]) => k === step)
+function PlanGlyph() {
   return (
-    <ol className="steps" aria-label="진행 단계">
-      {items.map(([k, label], i) => (
-        <li key={k} className={i === cur ? 'now' : i < cur ? 'done' : ''} aria-current={i === cur ? 'step' : undefined}>
-          <span className="n">{i + 1}</span>{label}
-        </li>
-      ))}
-    </ol>
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className="glyph">
+      <rect x="1" y="1" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M1 9h9M10 1v16" stroke="currentColor" strokeWidth="2" />
+      <path d="M11 11l5 5M11 15l3 3M13 9.5l4 4" stroke="var(--hatch)" strokeWidth="1.4" />
+    </svg>
   )
 }
 
-function Intro({ onStart, meta }) {
-  return (
-    <section className="card intro">
-      <h1>내 일에서 AI가 바꿀 부분과<br />사람이 맡을 부분을 나눠 봅니다</h1>
-      <p className="lead">직업을 고르고, 실제로 하는 과업을 체크하면 과업마다 판정과 근거를 보여 드립니다. 로그인은 필요 없고 약 3분 걸립니다.</p>
-      <ol className="howto">
-        <li><b>직업 고르기</b><span>492개 직업 중 내 일과 가까운 것</span></li>
-        <li><b>과업 체크</b><span>실제로 하는 일만 남기고 시간 비중 고르기</span></li>
-        <li><b>결과 보기</b><span>AI 노출 비중, 사람 몫, 다음 행동</span></li>
-      </ol>
-      <div className="notice ai">
-        <strong>생성형 AI 사용 안내</strong>
-        <p>이 진단의 과업 판정과 한 문장 근거는 생성형 AI(LLM)가 작성했습니다. AI가 쓴 설명에는 <span className="tag ai">AI 작성</span> 표시를 붙였습니다.
-          판정 기준은 “{meta?.rubricQuestion || '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?'}” 하나입니다.</p>
-        <p>입력하신 내용은 서버에 저장하지 않습니다.</p>
-      </div>
-      <button className="primary" onClick={onStart}>진단 시작</button>
-    </section>
-  )
-}
-
-export function JobPicker({ jobs, onPick, busy }) {
+// ───────────────────────── 첫 화면 ─────────────────────────
+function Home({ jobs, meta, onPick, busy }) {
   const [q, setQ] = useState('')
   const norm = (s) => s.replace(/\s/g, '')
   const nq = norm(q)
-  // 직업 이름 또는 직업 분류 이름에 검색어가 들어 있으면 보여 준다
   const matched = useMemo(
-    () => (nq ? jobs.filter((j) => norm(j.jobNm).includes(nq) || norm(j.group).includes(nq)) : jobs),
+    () => (jobs && nq ? jobs.filter((j) => norm(j.jobNm).includes(nq) || norm(j.group).includes(nq)) : []),
     [jobs, nq],
   )
-  // 처음 화면이 낯선 직업 60개로 시작하지 않도록, 흔히 찾는 직업을 위에 둔다(목록에 있는 것만)
-  const QUICK = ['회계사무원', '사회복지사', '간호사', '경리사무원', '보험모집인', '영양사', '약사', '경찰관', '웹 개발자']
-  const quick = useMemo(() => QUICK.map((n) => jobs.find((j) => j.jobNm === n)).filter(Boolean), [jobs])
-  const LIMIT = 60 // 한 번에 너무 많이 그리면 휴대폰에서 느려진다
-  const shown = matched.slice(0, LIMIT)
+  const quick = useMemo(() => (jobs ? QUICK.map((n) => jobs.find((j) => j.jobNm === n)).filter(Boolean) : []), [jobs])
   return (
-    <section>
-      <h2>직업을 골라 주세요</h2>
-      <input className="search" placeholder="직업 검색 (예: 간호, 회계)" value={q}
-        onChange={(e) => setQ(e.target.value)} aria-label="직업 검색" />
-      {!nq && quick.length > 0 && (
-        <div className="quick">
-          <span className="muted small">자주 찾는 직업</span>
-          {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm}</button>)}
-        </div>
-      )}
-      <p className="muted small" aria-live="polite">
-        {nq ? `검색 결과 ${matched.length}개` : `전체 ${jobs.length}개 직업`}
-        {matched.length > LIMIT ? ` 중 앞 ${LIMIT}개만 보입니다. 검색어를 더 구체적으로 적어 보세요.` : ''}
-        {busy ? ' · 불러오는 중…' : ''}
-      </p>
-      <ul className="joblist">
-        {shown.map((j) => (
-          <li key={j.jobCd}>
-            <button onClick={() => onPick(j)} disabled={busy}>
-              <span>{j.jobNm}<small className="group">{j.group}</small></span>
-              <small>과업 {j.n}개</small>
-            </button>
-          </li>
-        ))}
-        {shown.length === 0 && <li className="muted">검색 결과가 없습니다. 직업 이름의 일부만 적어 보세요.</li>}
-      </ul>
+    <section className="home">
+      <div className="home-head">
+        <h1>하루 일을 평면도로 그리면,<br />AI가 비워 줄 방이 보여요</h1>
+        <p className="lead">직업을 고르면 고용24 직업정보의 과업으로 하루를 방처럼 나눠 그려요. 방 크기는 그 일에 쓰는 시간이고,
+          AI 도구로 시간을 절반 넘게 줄일 수 있는 방엔 빗금이 쳐져요.</p>
+      </div>
+      <SamplePlan />
+
+      <div className="finder">
+        <label htmlFor="job-q" className="label">내 직업 찾기</label>
+        <input id="job-q" className="search" placeholder="예: 회계, 간호, 사회복지" value={q} autoComplete="off"
+          onChange={(e) => setQ(e.target.value)} />
+        {!nq && quick.length > 0 && (
+          <div className="quick" aria-label="자주 찾는 직업">
+            {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm}</button>)}
+          </div>
+        )}
+        {nq && (
+          <>
+            <p className="hint" aria-live="polite">
+              {matched.length ? `${matched.length}개 직업${matched.length > 40 ? ' 중 앞 40개' : ''}` : '맞는 직업이 없어요. 이름의 일부만 적어 보세요.'}
+              {busy ? ' · 불러오는 중' : ''}
+            </p>
+            <ul className="results">
+              {matched.slice(0, 40).map((j) => (
+                <li key={j.jobCd}>
+                  <button onClick={() => onPick(j)} disabled={busy}>
+                    <span className="r-name">{j.jobNm}</span>
+                    <span className="r-meta">{j.group} · 과업 {j.n}개</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {!jobs && <p className="hint">직업 목록을 불러오는 중이에요.</p>}
+      </div>
+
+      <details className="ainote">
+        <summary>이 진단은 생성형 AI를 써요 <span className="tag ai">AI 작성</span></summary>
+        <p>과업 판정과 한 문장 근거는 생성형 AI(LLM)가 썼어요. 판정 기준은 하나예요.
+          “{meta?.rubricQuestion || '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?'}”</p>
+        <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교하면 {CHECK.agree}%가 같았고, AI가 노출을 더 높게 보는 편이었어요
+          (사람 {CHECK.human}%, AI {CHECK.ai}%). 적어 주신 내용은 서버에 저장하지 않아요.</p>
+      </details>
     </section>
   )
 }
 
-export function TaskCheck({ job, checked, setChecked, weights, setWeights, custom, setCustom, onBack, onNext }) {
-  const tasks = job.tasks.filter(isTask)
-  const notTasks = job.tasks.filter((t) => !isTask(t))
-  const all = [...tasks, ...custom]
-  const n = all.filter((t) => checked[t.id]).length
-  const toggle = (id) => setChecked({ ...checked, [id]: !checked[id] })
+// 첫 화면에서 '이런 그림이 나온다'를 바로 보여 주는 작은 예시(장식, 화면 읽기 프로그램은 건너뛴다)
+function SamplePlan() {
   return (
-    <section>
-      <button className="link" onClick={onBack}>← 직업 다시 고르기</button>
-      <h2>{job.jobNm}: 실제로 하는 과업을 체크해 주세요</h2>
-      <p className="muted">고용24 직업정보의 ‘하는 일’에서 나눈 과업입니다. 하지 않는 과업은 체크를 풀고, 하는 과업은 시간을 얼마나 쓰는지 골라 주세요.</p>
-      <ul className="tasklist">
-        {all.map((t) => (
-          <li key={t.id}>
-            <label>
-              <input type="checkbox" checked={!!checked[t.id]} onChange={() => toggle(t.id)} />
-              <span>{t.text}{t.custom && <em className="tag split"> 내가 추가</em>}</span>
-            </label>
-            {checked[t.id] && (
-              <div className="weight" role="group" aria-label="시간 비중">
-                <span className="muted small">시간 비중</span>
-                {[3, 2, 1].map((w) => (
-                  <button key={w} type="button" className={(weights[t.id] ?? 2) === w ? 'chip on' : 'chip'}
-                    aria-pressed={(weights[t.id] ?? 2) === w} onClick={() => setWeights({ ...weights, [t.id]: w })}>{WEIGHTS[w]}</button>
-                ))}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+    <div className="sample" aria-hidden="true">
+      <div className="sp sp-a room major"><span>분개·전표</span></div>
+      <div className="sp sp-b room human"><span>고객 상담</span></div>
+      <div className="sp sp-c room major"><span>결산서</span></div>
+      <div className="sp sp-d room assist"><span>재무 분석</span></div>
+      <div className="sp sp-e room away"><span>세무 위탁</span></div>
+      <span className="sample-cap">예시 · 회계사무원</span>
+    </div>
+  )
+}
+
+// ───────────────────────── 평면도 화면 ─────────────────────────
+function Plan({ job, meta, onBack, onPickJob }) {
+  const base = useMemo(() => job.tasks.filter(isTask), [job])
+  const notTasks = job.tasks.filter((t) => !isTask(t))
+  const [weights, setWeights] = useState({}) // 과업 id → 0~3 (기본 2)
+  const [custom, setCustom] = useState([]) // 직접 더한 과업(서버에 저장하지 않음)
+  const [ctx, setCtx] = useState({ status: 'idle' }) // 내 상황 반영 결과
+  const [view, setView] = useState('general') // general | mine
+  const [reviews, setReviews] = useState({}) // 과업 id → 재심 결과(반영한 것만)
+  const [hours, setHours] = useState(8)
+  const [sel, setSel] = useState(null)
+  const detailRef = useRef(null)
+
+  const wOf = (id) => weights[id] ?? 2
+  // 화면에 쓰는 '지금 판정' = 재심 반영 > (내 상황 보기일 때) 내 상황 판정 > 일반 판정
+  const tasks = useMemo(() => {
+    const mine = view === 'mine' && ctx.status === 'done'
+    let rev = 0
+    return [...base, ...custom].map((t) => {
+      const c = mine ? ctx.items[t.id] : null
+      const r = reviews[t.id]
+      let out = { ...t, notMine: false, changed: false, source: 'general' }
+      if (c) out = { ...out, label: c.label, role: c.role, reason: c.reason, notMine: c.notMine, changed: c.changed || c.notMine, source: 'context', before: t }
+      if (r) out = { ...out, label: r.label, role: r.role, reason: r.reason, changed: true, source: 'review', before: out.before || t }
+      if (out.changed) out.rev = ++rev
+      return out
+    })
+  }, [base, custom, ctx, view, reviews])
+
+  const inPlan = tasks.filter((t) => wOf(t.id) > 0 && !t.notMine)
+  const off = tasks.filter((t) => wOf(t.id) === 0 || t.notMine)
+  const wSum = inPlan.reduce((a, t) => a + wOf(t.id), 0)
+  const hOf = (t) => (wSum ? (hours * wOf(t.id)) / wSum : 0)
+  const exposed = inPlan.filter(isExposed)
+  const freed = exposed.reduce((a, t) => a + hOf(t) / 2, 0) // 판정 기준이 '절반 이상 단축'이라 절반만 센다
+  const selected = tasks.find((t) => t.id === sel)
+
+  const pick = (id) => {
+    setSel(id)
+    // 휴대폰에서는 평면도 아래의 설명이 화면 밖에 있으므로 그쪽으로 내려 준다
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  }
+
+  return (
+    <section className="plan-page">
+      <button className="back" onClick={onBack}>← 다른 직업</button>
+      <p className="eyebrow">{job.group}</p>
+      <h1 className="job-title">{job.jobNm}</h1>
+
+      <div className="verdict-line">
+        {inPlan.length === 0
+          ? <p className="big-claim">평면도에 남은 방이 없어요. 아래 ‘하지 않는 일’에서 방을 되살려 주세요.</p>
+          : (
+            <p className="big-claim">하루 {hours}시간 중 <mark>약 {fmtHours(freed)}</mark>이<br className="br-m" /> 비워질 수 있어요</p>
+          )}
+        <p className="sub-claim">
+          빗금 친 방 {exposed.length}개는 AI 도구로 시간을 절반 넘게 줄일 수 있는 과업이에요. 그 절반만큼을 비는 시간으로 셌어요.
+          흰 방 {inPlan.length - exposed.length}개는 사람이 맡는 일이에요.
+        </p>
+        <div className="hours" role="group" aria-label="하루 근무 시간">
+          <span>하루 근무</span>
+          {DAY_HOURS.map((h) => (
+            <button key={h} className={`chip${h === hours ? ' on' : ''}`} aria-pressed={h === hours} onClick={() => setHours(h)}>{h}시간</button>
+          ))}
+        </div>
+      </div>
+
+      {ctx.status === 'done' && (
+        <div className="seg" role="group" aria-label="평면도 기준">
+          <button className={view === 'general' ? 'on' : ''} aria-pressed={view === 'general'} onClick={() => setView('general')}>일반 판정</button>
+          <button className={view === 'mine' ? 'on' : ''} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 상황 반영</button>
+        </div>
+      )}
+
+      <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={pick} drawKey={`${view}-${ctx.status}`} />
+      <Legend />
+
+      <div ref={detailRef}>
+        {selected
+          ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)}
+              setW={(w) => setWeights({ ...weights, [selected.id]: w })}
+              review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
+              onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
+              onClose={() => setSel(null)} />
+          : <p className="tip">방을 누르면 판정 근거를 보고, 시간을 고치고, 다르다고 생각하는 판정은 바로 다시 판단받을 수 있어요.</p>}
+      </div>
+
+      <ContextBox job={job} base={[...base, ...custom]} ctx={ctx} setCtx={setCtx} onDone={() => setView('mine')} />
+
+      {tasks.some((t) => t.changed) && (
+        <section className="revs">
+          <h2>개정 이력</h2>
+          <ol>
+            {tasks.filter((t) => t.changed).map((t) => (
+              <li key={t.id}>
+                <span className="rev">△{t.rev}</span>
+                <div>
+                  <button className="linklike" onClick={() => pick(t.id)}>{(t.short || shortName(t.text))}</button>
+                  <p>{t.notMine ? '내 일 아님으로 뺐어요.' : `${KIND_TEXT[kindOf(t.before)]} → ${KIND_TEXT[kindOf(t)]}`}
+                    <span className="by">{t.source === 'review' ? ' · 재심' : ' · 내 상황'}</span></p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {off.length > 0 && (
+        <section className="off">
+          <h2>하지 않는 일 <span className="count">{off.length}</span></h2>
+          <ul>
+            {off.map((t) => (
+              <li key={t.id}>
+                <span>{(t.short || shortName(t.text))}{t.notMine && <em> · 내 상황상 내 일 아님</em>}</span>
+                {!t.notMine && <button className="linklike" onClick={() => setWeights({ ...weights, [t.id]: 2 })}>되살리기</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <CustomTask job={job} count={custom.length} onAdd={(t) => setCustom([...custom, t])} />
       {notTasks.length > 0 && (
-        <details className="excluded">
-          <summary>과업이 아닌 문장 {notTasks.length}개는 판정에서 뺐습니다</summary>
+        <details className="fine-d">
+          <summary>과업이 아닌 문장 {notTasks.length}개는 평면도에서 뺐어요</summary>
           <ul>{notTasks.map((t) => <li key={t.id}>{t.text}</li>)}</ul>
         </details>
       )}
-      <CustomTask job={job} onAdd={(t) => { setCustom([...custom, t]); setChecked({ ...checked, [t.id]: true }) }} count={custom.length} />
-      <div className="stickybar">
-        <span className="muted small">{n}개 과업 선택</span>
-        <button className="primary" disabled={n === 0} onClick={onNext}>결과 보기</button>
+
+      <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} />
+
+      <p className="fine">판정 {meta?.scorer || '생성형 AI'} · 사람 판정 {CHECK.n}과업과 비교하면 {CHECK.agree}%가 같고, AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%).</p>
+    </section>
+  )
+}
+
+// 방 배치: 시간이 큰 방부터 정사각형에 가깝게 나눈다(squarified treemap). 결과는 0~1 비율 좌표.
+function squarify(items) {
+  const out = []
+  let r = { x: 0, y: 0, w: 1, h: 1 }
+  const total = items.reduce((a, i) => a + i.v, 0) || 1
+  const rest = items.map((i) => ({ ...i, a: i.v / total })).sort((p, q) => q.a - p.a)
+  const worst = (row, side) => {
+    const s = row.reduce((a, i) => a + i.a, 0)
+    const mx = Math.max(...row.map((i) => i.a))
+    const mn = Math.min(...row.map((i) => i.a))
+    return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn))
+  }
+  const place = (row) => {
+    const s = row.reduce((a, i) => a + i.a, 0)
+    if (r.w >= r.h) {
+      const cw = s / r.h
+      let y = r.y
+      row.forEach((i) => { const ih = i.a / cw; out.push({ ...i, x: r.x, y, w: cw, h: ih }); y += ih })
+      r = { x: r.x + cw, y: r.y, w: r.w - cw, h: r.h }
+    } else {
+      const rh = s / r.w
+      let x = r.x
+      row.forEach((i) => { const iw = i.a / rh; out.push({ ...i, x, y: r.y, w: iw, h: rh }); x += iw })
+      r = { x: r.x, y: r.y + rh, w: r.w, h: r.h - rh }
+    }
+  }
+  let row = []
+  while (rest.length) {
+    const side = Math.min(r.w, r.h)
+    const next = rest[0]
+    if (!row.length || worst([...row, next], side) <= worst(row, side)) { row.push(next); rest.shift() } else { place(row); row = [] }
+  }
+  if (row.length) place(row)
+  return out
+}
+
+function FloorPlan({ rooms, hOf, sel, onPick, drawKey }) {
+  const box = useRef(null)
+  const [W, setW] = useState(340)
+  // 평면도 폭을 화면 폭에 맞춘다(휴대폰·PC 모두). ResizeObserver: 요소 크기가 바뀌면 알려 주는 브라우저 기능
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return undefined
+    setW(Math.round(el.getBoundingClientRect().width))
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const H = Math.round(W * (rooms.length <= 3 || W > 560 ? 0.62 : 0.95))
+  const rects = squarify(rooms.map((t) => ({ id: t.id, v: hOf(t) || 0.0001, t })))
+  if (!rooms.length) return <div className="floor empty" ref={box} />
+  return (
+    <div className="floor" ref={box} style={{ height: H }} role="group" aria-label="내 일 평면도. 방을 누르면 자세히 볼 수 있어요">
+      {rects.map((r, i) => {
+        const pw = r.w * W
+        const ph = r.h * H
+        const tiny = pw < 74 || ph < 50
+        const t = r.t
+        const k = kindOf(t)
+        return (
+          <button key={`${drawKey}-${t.id}`} className={`room ${k}${sel === t.id ? ' sel' : ''}${t.split ? ' split' : ''}`}
+            style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`, animationDelay: `${i * 45}ms` }}
+            aria-label={`${t.text} · ${KIND_TEXT[k]} · ${fmtHours(hOf(t))}${t.changed ? ' · 개정됨' : ''}`}
+            aria-pressed={sel === t.id} onClick={() => onPick(t.id)}>
+            {!tiny && <span className="room-name">{(t.short || shortName(t.text))}</span>}
+            <span className="room-h">{fmtHours(hOf(t))}{!tiny && t.split ? ' · 판단 갈림' : ''}{!tiny && t.custom ? ' · 검증 전' : ''}</span>
+            {t.changed && <span className="rev">△{t.rev}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Legend() {
+  return (
+    <ul className="legend">
+      <li><i className="sw major" />AI가 대부분, 사람은 검수</li>
+      <li><i className="sw assist" />사람 주도, AI 보조</li>
+      <li><i className="sw human" />사람 몫</li>
+      <li><span className="rev">△</span>내 상황·재심으로 바뀜</li>
+    </ul>
+  )
+}
+
+// 방 하나의 자세한 내용: 근거, 시간 고치기, 즉시 재심(기능 C)
+function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
+  const [text, setText] = useState('')
+  const [st, setSt] = useState({ status: 'idle' })
+  const k = kindOf(t)
+  const ask = async () => {
+    const objection = text.trim()
+    if (objection.length < 5) return setSt({ status: 'error', error: '현장에서 어떻게 하는지 5자 이상 적어 주세요.' })
+    setSt({ status: 'loading' })
+    try {
+      const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: job.jobNm, task: t.text, label: t.label, role: t.role, reason: t.reason, objection }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.ok) return setSt({ status: 'error', error: d.error || '다시 판단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      setSt({ status: 'done', res: d })
+    } catch {
+      setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    }
+  }
+  return (
+    <section className="detail" aria-label="선택한 방">
+      <div className="detail-head">
+        <span className={`sw ${k}`} aria-hidden="true" />
+        <p className="detail-kind">{KIND_TEXT[k]}{t.split && ' · 3번 판정 중 갈림'}{t.custom && ' · 검증 전 판정'}</p>
+        <button className="x" onClick={onClose}>닫기</button>
       </div>
+      <p className="detail-task">{t.text}</p>
+      <p className="reason"><span className="tag ai">AI 작성</span> {cleanReason(t.reason)}</p>
+      {t.changed && t.before && (
+        <p className="was">원래 일반 판정: {KIND_TEXT[kindOf(t.before)]} — {cleanReason(t.before.reason)}</p>
+      )}
+
+      <div className="row-ctrl" role="group" aria-label="이 일에 쓰는 시간">
+        <span>시간{w > 0 ? ` · ${fmtHours(h)}` : ''}</span>
+        {WEIGHTS.map(([v, label]) => (
+          <button key={v} className={`chip${w === v ? ' on' : ''}`} aria-pressed={w === v} onClick={() => setW(v)}>{label}</button>
+        ))}
+      </div>
+
+      {review ? (
+        <div className="review-done">
+          <p>재심 결과를 평면도에 반영했어요.</p>
+          <button className="linklike" onClick={onUndo}>재심 전으로 되돌리기</button>
+        </div>
+      ) : (
+        <div className="review">
+          <label htmlFor={`obj-${t.id}`} className="label">이 판정이 내 현장과 다른가요?</label>
+          <textarea id={`obj-${t.id}`} rows="3" maxLength={300} value={text} onChange={(e) => setText(e.target.value)}
+            placeholder="예: 종이 증빙이 많아서 거래처에 물어보고 분류할 때가 많아요" />
+          <div className="review-actions">
+            <button className="primary" onClick={ask} disabled={st.status === 'loading'}>
+              {st.status === 'loading' ? <Waiting label="다시 보는 중" /> : 'AI에게 다시 판단받기'}
+            </button>
+            <a className="quiet" href={`${APPEAL_URL}${APPEAL_URL.includes('?') ? '&' : '?'}task=${encodeURIComponent(t.id)}`} target="_blank" rel="noopener noreferrer">공식 이의 신청 ↗</a>
+          </div>
+          {st.status === 'error' && <p className="alert" role="alert">{st.error}</p>}
+          {st.status === 'done' && (
+            <div className="answer" aria-live="polite">
+              <p className="answer-head">{st.res.changed ? '판정이 바뀌었어요' : '판정을 유지했어요'} <span className="tag ai">AI 작성</span></p>
+              {st.res.changed && <p className="delta"><s>{KIND_TEXT[k]}</s> → <b>{KIND_TEXT[kindOf(st.res)]}</b></p>}
+              <p>{cleanReason(st.res.reason)}</p>
+              {st.res.changed
+                ? <button className="secondary" onClick={() => onReview(st.res)}>평면도에 반영하기</button>
+                : <p className="fine">동의하기 어렵다면 공식 이의 신청으로 남겨 주세요. 사람이 검토해요.</p>}
+              <p className="fine">재심 결과는 이 화면에만 반영되고, 서비스의 원래 판정은 바뀌지 않아요.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+// 실제로 기다리는 시간만 보여 준다(가짜 진행률을 만들지 않는다)
+function Waiting({ label }) {
+  const [s, setS] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setS((x) => x + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return <span className="waiting"><i aria-hidden="true" />{label} · {s}초</span>
+}
+
+// 내 상황 말하기(기능 A): 한두 문장으로 과업 전체를 다시 판정한다
+function ContextBox({ job, base, ctx, setCtx, onDone }) {
+  const [text, setText] = useState('')
+  const add = (s) => setText((x) => (x ? `${x.trim()} ${s}` : s))
+  const run = async () => {
+    const context = text.trim()
+    if (context.length < 5) return setCtx({ status: 'error', error: '어떤 곳에서 어떻게 일하는지 5자 이상 적어 주세요.' })
+    setCtx({ status: 'loading' })
+    try {
+      const r = await fetch('/api/context', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: job.jobNm, context, tasks: base.map((t) => ({ id: t.id, text: t.text, label: t.label })) }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.ok) return setCtx({ status: 'error', error: d.error || '다시 그리지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      setCtx({ status: 'done', read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
+      onDone()
+    } catch {
+      setCtx({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    }
+  }
+  return (
+    <section className="context">
+      <h2>내 상황을 알려 주면 다시 그려요</h2>
+      <p>같은 {job.jobNm}이라도 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요.
+        적은 내용은 저장하지 않아요.</p>
+      <label htmlFor="ctx" className="label">어떤 곳에서 어떻게 일하세요?</label>
+      <textarea id="ctx" rows="3" maxLength={300} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder="예: 직원 40명 제조회사 경리팀이에요. 전표와 월말 결산은 제가 하고, 세금 신고는 세무사에게 맡겨요." />
+      <div className="add-hints">
+        <span>넣으면 좋아요</span>
+        <button className="linklike" onClick={() => add('회사 규모는 ')}>회사 규모</button>
+        <button className="linklike" onClick={() => add('주로 쓰는 프로그램은 ')}>쓰는 프로그램</button>
+        <button className="linklike" onClick={() => add('맡지 않는 일은 ')}>맡지 않는 일</button>
+      </div>
+      <button className="primary wide" onClick={run} disabled={ctx.status === 'loading'}>
+        {ctx.status === 'loading' ? <Waiting label={`과업 ${base.length}개를 다시 보는 중`} /> : '내 상황으로 다시 그리기'}
+      </button>
+      {ctx.status === 'loading' && <p className="fine">보통 10~20초 걸려요. 과업 전체를 한 번에 다시 봐요.</p>}
+      {ctx.status === 'error' && <p className="alert" role="alert">{ctx.error}</p>}
+      {ctx.status === 'done' && ctx.read.length > 0 && (
+        <p className="read"><span className="tag ai">AI 작성</span> 읽은 것: {ctx.read.map((r) => <b key={r}>{r}</b>)}</p>
+      )}
     </section>
   )
 }
@@ -231,160 +546,63 @@ function CustomTask({ job, onAdd, count }) {
     try {
       const r = await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.jobNm, task }) })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok || !d.ok) return setMsg(d.error || '판정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
-      if (d.label === '과업아님') return setMsg('업무 행위가 아닌 문장으로 보입니다. “~를 한다”처럼 하는 일을 적어 주세요.')
-      onAdd({ id: `custom-${Date.now()}`, custom: true, text: task, label: d.label, role: d.role, confidence: d.confidence, reason: d.reason, runs: d.runs || [d.label], split: !!d.split, uncertain: d.confidence === 'low' })
+      if (!r.ok || !d.ok) return setMsg(d.error || '판정하지 못했어요. 잠시 뒤 다시 해 주세요.')
+      if (d.label === '과업아님') return setMsg('하는 일로 읽히지 않아요. “~를 한다”처럼 적어 주세요.')
+      onAdd({ id: `custom-${Date.now()}`, custom: true, text: task, label: d.label, role: d.role, confidence: d.confidence, reason: d.reason, split: !!d.split })
       setText('')
     } catch {
-      setMsg('네트워크 문제로 판정하지 못했습니다. 잠시 뒤 다시 시도해 주세요.')
+      setMsg('인터넷 연결을 확인하고 다시 해 주세요.')
     } finally {
       setBusy(false)
     }
   }
   return (
-    <div className="custom card">
-      <h3>목록에 없는 내 업무가 있나요?</h3>
-      <p className="muted small">직접 적으면 AI가 바로 판정합니다(10초 안팎). 회사명·실명·연락처는 쓰지 마세요. 적은 내용은 저장되지 않고 판정에만 쓰입니다.</p>
-      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={150} rows={2} disabled={busy || count >= MAX}
-        placeholder="예: 월말 매출 자료를 정리해 보고서를 만든다" aria-label="내 업무 직접 입력" />
-      <div className="actions">
-        <button onClick={submit} disabled={busy || count >= MAX || !text.trim()}>{busy ? 'AI가 판정하는 중…' : '추가하고 판정 받기'}</button>
-        <span className="muted small">{text.length}/150 · 추가 {count}/{MAX}</span>
+    <details className="custom">
+      <summary>목록에 없는 내 일 더하기 {count > 0 && <span className="count">{count}</span>}</summary>
+      <p>적으면 AI가 바로 판정해 방을 하나 더 그려요. 사람이 검토하기 전이라 ‘검증 전’으로 표시해요. 회사명·실명·연락처는 쓰지 마세요.</p>
+      <textarea rows="2" maxLength={150} value={text} onChange={(e) => setText(e.target.value)} aria-label="더할 일"
+        placeholder="예: 월말 매출 자료를 정리해 보고서를 만든다" disabled={busy || count >= MAX} />
+      <div className="review-actions">
+        <button className="secondary" onClick={submit} disabled={busy || count >= MAX}>{busy ? <Waiting label="판정하는 중" /> : '방 더하기'}</button>
+        <span className="fine">{text.length}/150 · {count}/{MAX}</span>
       </div>
-      {msg && <p className="notice warn" role="alert">{msg}</p>}
-    </div>
+      {msg && <p className="alert" role="alert">{msg}</p>}
+    </details>
   )
 }
 
-export function Result({ job, checked, weights, custom, meta, onBack, onRestart, onPickJob }) {
-  const mine = [...job.tasks, ...custom].filter((t) => isTask(t) && checked[t.id])
-  const exposed = mine.filter(isExposed)
-  const human = mine.filter((t) => !isExposed(t))
-  const ratio = mine.length ? exposed.length / mine.length : 0
-  const wOf = (t) => weights[t.id] ?? 2
-  const wTotal = mine.reduce((a, t) => a + wOf(t), 0)
-  const wExposed = exposed.reduce((a, t) => a + wOf(t), 0)
-  const wRatio = wTotal ? wExposed / wTotal : 0
-  const nSplit = mine.filter((t) => t.split).length
-
+// 다음 행동: 기본값은 '남아서 적응'. 추천하지 않은 경로도 함께 보여 준다(화면 규칙)
+function NextSteps({ job, freed, exposedCount, onPickJob }) {
   return (
-    <section>
-      <button className="link" onClick={onBack}>← 과업 다시 체크하기</button>
-      <h2>{job.jobNm} 진단 결과</h2>
-
-      {/* 핵심 숫자는 '노출 과업 비율' 하나. 반드시 사람 몫 과업과 함께 보여 준다(화면 규칙) */}
-      <div className="summary hero">
-        <div className="big">
-          <span className="big-num">{Math.round(wRatio * 100)}<small>%</small></span>
-          <span className="big-cap">내 업무 시간 중 AI로 크게 줄일 수 있는 과업에 쓰는 비중</span>
-        </div>
-        <div className="split-bar" role="img" aria-label={`AI 노출 과업 ${exposed.length}개, 사람 몫 과업 ${human.length}개`}>
-          <div className="bar-exposed" style={{ flexGrow: wExposed }} />
-          <div className="bar-human" style={{ flexGrow: wTotal - wExposed }} />
-        </div>
-        <div className="tiles">
-          <div className="tile exp"><b>{exposed.length}개</b><span>AI로 시간을 크게 줄일 수 있는 과업</span></div>
-          <div className="tile hum"><b>{human.length}개</b><span>사람 몫으로 남는 과업</span></div>
-        </div>
-        <p className="muted small">시간 비중을 반영한 값이며, 과업 수 기준 노출 비율은 {Math.round(ratio * 100)}%입니다.
-          {nSplit > 0 && ` 이 중 ${nSplit}개는 판단이 갈리는 과업입니다.`}
-          {' '}LLM 판정이라 기획안 예시(사람 판정)와 다를 수 있으며, 직업이 사라진다는 뜻이 아닙니다.</p>
-      </div>
-
-      <p className="readme">{wRatio >= 0.7
-        ? '내가 쓰는 시간의 상당 부분이 AI 도구로 줄어들 수 있는 과업입니다. 줄어든 시간을 판단·대면·책임이 필요한 사람 몫 과업에 쓰는 방법을 먼저 살펴보세요.'
-        : wRatio >= 0.3
-          ? 'AI 도구로 줄일 수 있는 과업과 사람이 맡을 과업이 섞여 있습니다. 줄일 수 있는 과업부터 도구를 써 보고, 사람 몫 과업의 비중을 키워 가는 방향이 어울립니다.'
-          : '체크한 과업은 대부분 사람이 맡을 몫으로 판정됐습니다. 지금 하는 일을 이어 가면서 기록·문서 같은 일부 과업에 AI 도구를 더해 볼 수 있습니다.'}</p>
-
-      <Paths job={job} exposedCount={exposed.length} onPickJob={onPickJob} />
-
-      <h3>과업별 판정과 근거</h3>
-      <details className="fold" open>
-        <summary>사람 몫으로 남는 과업 ({human.length})</summary>
-        <TaskVerdicts tasks={human} />
-      </details>
-      <details className="fold">
-        <summary>AI로 시간을 크게 줄일 수 있는 과업 ({exposed.length})</summary>
-        <TaskVerdicts tasks={exposed} />
-      </details>
-
-      <p className="muted small">판정: {meta.scorer}</p>
-      <div className="actions">
-        <button onClick={onRestart}>다른 직업 진단하기</button>
-      </div>
-    </section>
-  )
-}
-
-function TaskVerdicts({ tasks }) {
-  if (tasks.length === 0) return <p className="muted">해당 과업이 없습니다.</p>
-  return (
-    <ul className="verdicts">
-      {tasks.map((t) => (
-        <li key={t.id} className={isExposed(t) ? 'v exposed' : 'v human'}>
-          <p className="task">{t.text}</p>
-          <div className="tags">
-            {t.label === 'E0' && <span className="tag human">사람 몫</span>}
-            {t.label === 'E1' && <span className="tag exp">AI 단독으로 가능</span>}
-            {t.label === 'E2' && <span className="tag exp">AI + 업무 도구로 가능</span>}
-            {t.role === '대체형' && <span className="tag">AI가 대부분 수행, 사람은 검수</span>}
-            {t.role === '보조형' && <span className="tag">사람 주도, AI가 보조</span>}
-            {t.custom && <span className="tag split" title="사용자가 직접 입력한 과업이라 사람 검토 전의 판정입니다">검증 전 판정</span>}
-            {t.split && !t.custom && <span className="tag split" title="같은 과업을 3번 채점했을 때 결과가 서로 달랐습니다">판단이 갈리는 과업</span>}
-          </div>
-          <p className="reason"><span className="tag ai">AI 작성</span> {cleanReason(t.reason)}
-            {(t.uncertain || t.confidence === 'low') && !t.split && <span className="muted small"> (AI도 확신이 낮은 판정입니다)</span>}</p>
-          <AppealButton task={t} />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function AppealButton({ task }) {
-  const onClick = () => {
-    if (APPEAL_URL) {
-      // 과업 id 만 넘긴다(사용자 입력 문장은 보내지 않음)
-      window.open(`${APPEAL_URL}${APPEAL_URL.includes('?') ? '&' : '?'}task=${encodeURIComponent(task.id)}`, '_blank', 'noopener')
-    } else {
-      alert(`이의 신청 창구를 준비하고 있습니다.\n과업 번호: ${task.id}`)
-    }
-  }
-  return <button className="appeal" onClick={onClick}>이의 신청</button>
-}
-
-// 경로: 기본값은 '남아서 적응'. 추천하지 않은 경로도 함께 보여 준다(화면 규칙)
-function Paths({ job, exposedCount, onPickJob }) {
-  return (
-    <section className="paths">
-      <h3>다음 행동</h3>
-      <div className="path recommended">
-        <div className="path-head"><b>남아서 적응</b><span className="tag rec">기본 추천</span></div>
+    <section className="next">
+      <h2>비워지는 시간으로 할 수 있는 것</h2>
+      <article className="path main">
+        <header><h3>남아서 적응</h3><span className="tag rec">기본 추천</span></header>
         <p>{exposedCount > 0
-          ? `AI로 줄일 수 있는 과업 ${exposedCount}개에 AI 도구를 써 보고, 줄어든 시간을 사람 몫 과업에 쓰는 방향입니다.`
-          : '체크한 과업은 대부분 사람 몫입니다. 지금 하는 일을 이어 가며 기록·문서 업무에 AI 도구를 더해 볼 수 있습니다.'}</p>
+          ? `빗금 방에 AI 도구를 써 보고, 비워지는 약 ${fmtHours(freed)}을 흰 방(사람 몫) 쪽으로 옮기는 방향이에요.`
+          : '지금 평면도는 대부분 흰 방이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
         <Courses keyword={job.courseKeyword} ncs={job.ncs || []} />
-      </div>
-      <div className="path">
-        <div className="path-head"><b>인접 직업으로 이동</b><span className="tag">추천하지 않음</span></div>
-        <p className="muted small">고용24 직업정보의 관련 직업과 능력·지식·업무환경 유사도로 고른 직업입니다. 노출 비율이 낮다고 더 좋은 직업이라는 뜻은 아닙니다.</p>
+      </article>
+      <article className="path">
+        <header><h3>인접 직업으로 이동</h3><span className="tag">추천하지 않음</span></header>
+        <p className="fine">고용24 직업정보의 관련 직업과 능력·지식·업무환경 유사도로 골랐어요. 빗금 비율이 낮다고 더 좋은 직업이라는 뜻은 아니에요.</p>
         <ul className="adj">
           {(job.adjacent || []).map((a) => (
             <li key={a.jobCd}>
-              <div><b>{a.jobNm}</b> <span className="tag">{a.source === 'official' ? '고용24 관련 직업' : '능력 유사'}</span></div>
-              <div className="adj-bar" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></div>
-              <span className="muted small">AI 노출 과업 비율 {Math.round(a.exposure * 100)}%</span>
-              <button className="chip" onClick={() => onPickJob({ jobCd: a.jobCd })}>이 직업도 진단</button>
+              <button className="adj-btn" onClick={() => onPickJob({ jobCd: a.jobCd })}>
+                <span className="adj-name">{a.jobNm}</span>
+                <span className="adj-bar" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></span>
+                <span className="adj-meta">빗금 과업 {Math.round(a.exposure * 100)}% · {a.source === 'official' ? '고용24 관련 직업' : '능력 유사'} · 평면도 보기</span>
+              </button>
             </li>
           ))}
         </ul>
-      </div>
-      <div className="path">
-        <div className="path-head"><b>새 분야로 전환</b><span className="tag">추천하지 않음</span></div>
-        <p className="muted small">다른 분야가 궁금하면 고용24 잡케어에서 관심사를 문장으로 적어 직업 추천을 받아 볼 수 있습니다(로그인 필요).</p>
-        <a className="extlink" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기 ↗</a>
-      </div>
+      </article>
+      <article className="path">
+        <header><h3>새 분야로 전환</h3><span className="tag">추천하지 않음</span></header>
+        <p className="fine">다른 분야가 궁금하면 고용24 잡케어에서 관심사를 문장으로 적어 직업 추천을 받아 볼 수 있어요(로그인 필요).</p>
+        <a className="quiet" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기 ↗</a>
+      </article>
     </section>
   )
 }
@@ -392,7 +610,7 @@ function Paths({ job, exposedCount, onPickJob }) {
 // 훈련과정은 서버 함수(/api/courses)를 거쳐 조회한다. 인증키는 서버에만 있고 브라우저로 내려오지 않는다.
 function Courses({ keyword, ncs }) {
   const [state, setState] = useState({ loading: true })
-  // 고른 NCS 세분류가 있으면 그 코드로, 없으면 직업명 키워드로 조회한다. 칩으로 세분류를 바꿔 볼 수 있다.
+  // 고른 NCS 세분류가 있으면 그 코드로, 없으면 직업명 키워드로 조회한다. 버튼으로 세분류를 바꿔 볼 수 있다.
   const [sel, setSel] = useState(0)
   useEffect(() => { setSel(0) }, [keyword])
   const cur = ncs[sel]
@@ -400,39 +618,37 @@ function Courses({ keyword, ncs }) {
   useEffect(() => {
     let alive = true
     setState({ loading: true })
-    fetch(`/api/courses?${q}&size=5`)
+    fetch(`/api/courses?${q}&size=4`)
       .then((r) => r.json())
       .then((d) => alive && setState({ loading: false, ...d }))
       .catch(() => alive && setState({ loading: false, ok: false, courses: [] }))
     return () => { alive = false }
   }, [q])
-
-  const list = useMemo(() => state.courses || [], [state])
+  const list = state.courses || []
   return (
     <div className="courses">
-      <p className="small"><b>국민내일배움카드 훈련과정</b> <span className="muted">({cur ? 'NCS 세분류 기준' : `직업명 ‘${keyword}’ 검색`}, 앞으로 90일 안에 개강)</span></p>
+      <p className="courses-head">국민내일배움카드 훈련과정 <span>{cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`} · 90일 안에 개강</span></p>
       {ncs.length > 1 && (
-        <div className="weight">
-          {ncs.map((n, i) => <button key={n.code} className={`chip${i === sel ? ' on' : ''}`} onClick={() => setSel(i)}>{n.name}</button>)}
+        <div className="quick" role="group" aria-label="훈련 분야">
+          {ncs.map((n, i) => <button key={n.code} className={`chip${i === sel ? ' on' : ''}`} aria-pressed={i === sel} onClick={() => setSel(i)}>{n.name}</button>)}
         </div>
       )}
-      {ncs.length === 1 && <p className="muted small">분야: {ncs[0].name}</p>}
-      {state.loading && <p className="muted small">불러오는 중…</p>}
+      {state.loading && <p className="fine">훈련과정을 불러오는 중이에요.</p>}
       {!state.loading && list.length === 0 && (
-        <p className="muted small">{state.ok === false ? '지금은 훈련과정을 불러올 수 없습니다.' : '조건에 맞는 과정이 없습니다.'}</p>
+        <p className="fine">{state.ok === false ? '지금은 훈련과정을 불러올 수 없어요. 고용24에서 직접 찾아보세요.' : '조건에 맞는 과정이 없어요.'}</p>
       )}
-      {state.source === 'snapshot' && <p className="muted small">실시간 조회에 실패해 저장본({state.snapshotAt})을 보여 드립니다.</p>}
+      {state.source === 'snapshot' && <p className="fine">실시간 조회가 안 돼서 {state.snapshotAt} 저장본을 보여 드려요.</p>}
       <ul>
         {list.map((c) => (
           <li key={`${c.trprId}-${c.trprDegr}`}>
             <a href={c.titleLink} target="_blank" rel="noopener noreferrer">{c.title}</a>
-            <span className="muted small"> · {c.subTitle} · {fmtDate(c.traStartDate)} 개강</span>
+            <span>{c.subTitle} · {fmtDate(c.traStartDate)} 개강</span>
           </li>
         ))}
       </ul>
-      {state.total > 0 && <p className="muted small">전체 {state.total.toLocaleString()}건 중 일부</p>}
+      {state.total > 0 && <p className="fine">전체 {state.total.toLocaleString()}개 중 가까운 개강 순</p>}
     </div>
   )
 }
 
-const fmtDate = (s) => (s && s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : s || '')
+const fmtDate = (s) => (s && s.length === 8 ? `${s.slice(4, 6)}.${s.slice(6)}` : (s || '').replace(/^\d{4}-(\d{2})-(\d{2})$/, '$1.$2'))

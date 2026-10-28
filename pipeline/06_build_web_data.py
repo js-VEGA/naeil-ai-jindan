@@ -44,6 +44,9 @@ def main():
     # 11_adjacent_jobs.py 의 인접 직업 3개. 화면에서 비교할 수 있게 그 직업의 노출 비율(job_scores.csv)을 함께 넣는다.
     adj = json.loads((PROC / "adjacent.json").read_text("utf-8"))
     sc_job = {r["jobCd"]: r for r in csv.DictReader(open(PROC / "job_scores.csv", encoding="utf-8-sig"))}
+    # 14_short_titles.py 가 만든 방 이름(없으면 화면이 문장 앞부분으로 대신한다)
+    st_f = PROC / "short_titles.json"
+    short = json.loads(st_f.read_text("utf-8")) if st_f.exists() else {}
     index, n_tasks, n_files = [], 0, 0
     for cd, ts in by_job.items():
         m = jobs_meta[cd]
@@ -52,7 +55,7 @@ def main():
             s = sc.get(t["task_id"])
             if s is None:
                 raise SystemExit(f"채점 결과 없음: {t['task_id']} → python pipeline/05_aggregate.py 다시 실행")
-            rows.append({"id": t["task_id"], "text": t["task"], "label": s["label"], "role": s.get("role", ""),
+            rows.append({"id": t["task_id"], "text": t["task"], "short": short.get(t["task_id"], ""), "label": s["label"], "role": s.get("role", ""),
                          "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
         job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]),
