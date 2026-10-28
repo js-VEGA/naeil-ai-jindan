@@ -87,7 +87,7 @@ export default function App() {
   const goHome = () => { if (window.location.hash) window.location.hash = ''; setJob(null) }
 
   return (
-    <div className="page">
+    <div className={`page${job ? ' wide' : ''}`}>
       <header className="top">
         <button className="wordmark" onClick={goHome} aria-label="처음 화면으로">
           <PlanGlyph />내 일 평면도
@@ -192,9 +192,15 @@ function SamplePlan() {
 }
 
 // ───────────────────────── 평면도 화면 ─────────────────────────
+const TABS = [['result', '결과'], ['me', '내 상황'], ['info', '직업 정보'], ['next', '다음 행동']]
+
+// 평면도 화면: 한 화면에 하나의 일만 보이도록 탭 4개로 나눴다(결과, 내 상황, 직업 정보, 다음 행동).
+// 탭 안의 내용은 처음 열 때 한 번 만들고 그 뒤엔 숨기기만 해서, 적던 글이나 만든 계획이 탭을 옮겨도 남는다.
 function Plan({ job, meta, onBack, onPickJob }) {
   const base = useMemo(() => job.tasks.filter(isTask), [job])
   const notTasks = job.tasks.filter((t) => !isTask(t))
+  const [tab, setTab] = useState('result')
+  const [visited, setVisited] = useState({ result: true })
   const [weights, setWeights] = useState({}) // 과업 id → 0~3 (기본 2)
   const [custom, setCustom] = useState([]) // 직접 더한 과업(서버에 저장하지 않음)
   const [ctx, setCtx] = useState({ status: 'idle' }) // 내 상황 반영 결과(done 일 때 입력한 문장 text 포함)
@@ -205,8 +211,12 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const [reviews, setReviews] = useState({}) // 과업 id → 재심 결과(반영한 것만)
   const [hours, setHours] = useState(8)
   const [sel, setSel] = useState(null)
-  const detailRef = useRef(null)
 
+  const go = (t) => {
+    setTab(t)
+    setVisited((v) => ({ ...v, [t]: true }))
+    window.scrollTo(0, 0)
+  }
   const wOf = (id) => weights[id] ?? 2
   // 화면에 쓰는 '지금 판정' = 재심 반영 > (내 상황 보기일 때) 내 상황 판정 > 일반 판정
   const tasks = useMemo(() => {
@@ -230,122 +240,141 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const exposed = inPlan.filter(isExposed)
   const freed = exposed.reduce((a, t) => a + hOf(t) / 2, 0) // 판정 기준이 '절반 이상 단축'이라 절반만 센다
   const selected = tasks.find((t) => t.id === sel)
-
-  const pick = (id) => {
-    setSel(id)
-    // 휴대폰에서는 평면도 아래의 설명이 화면 밖에 있으므로 그쪽으로 내려 준다
-    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
-  }
+  const changedCount = tasks.filter((t) => t.changed).length
 
   return (
     <section className="plan-page">
       <button className="back" onClick={onBack}>다른 직업 고르기</button>
       <h1 className="job-title">{job.jobNm}</h1>
-      <p className="job-meta">{job.group} 직업, 과업 {job.tasks.filter(isTask).length}개</p>
+      <p className="job-meta">{job.group} 직업, 과업 {base.length}개</p>
 
-      <div className="verdict-line">
-        {inPlan.length === 0
-          ? <p className="big-claim">평면도에 남은 방이 없어요. 아래 ‘하지 않는 일’에서 방을 되살려 주세요.</p>
-          : (
-            <p className="big-claim">하루 {hours}시간 중 <mark>약 {fmtHours(freed)}</mark>이<br className="br-m" /> 비워질 수 있어요</p>
-          )}
-        <p className="sub-claim">
-          빗금 친 방 {exposed.length}개는 AI 도구로 시간을 절반 넘게 줄일 수 있어요. 그 절반을 비는 시간으로 셌어요.
-        </p>
-        <div className="hours" role="group" aria-label="하루 근무 시간">
-          <span>하루 근무</span>
-          {DAY_HOURS.map((h) => (
-            <button key={h} className={`chip${h === hours ? ' on' : ''}`} aria-pressed={h === hours} onClick={() => setHours(h)}>{h}시간</button>
-          ))}
+      <nav className="tabs" aria-label="화면 구분">
+        {TABS.map(([k, label]) => (
+          <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
+            {label}{k === 'me' && changedCount > 0 ? ` ${changedCount}` : ''}
+          </button>
+        ))}
+      </nav>
+
+      <div className="panel" hidden={tab !== 'result'}>
+        <div className="hero">
+          {inPlan.length === 0
+            ? <p className="big-claim">남은 방이 없어요. ‘내 상황’ 탭에서 방을 되살려 주세요.</p>
+            : <p className="big-claim">하루 {hours}시간 중 <mark>약 {fmtHours(freed)}</mark>이 비워질 수 있어요</p>}
+          <p className="sub-claim">빗금 방 {exposed.length}개는 AI 도구로 시간을 절반 넘게 줄일 수 있어요. 그 절반을 비는 시간으로 셌어요.</p>
+          <div className="hours" role="group" aria-label="하루 근무 시간">
+            <span>하루 근무</span>
+            {DAY_HOURS.map((h) => (
+              <button key={h} className={`chip${h === hours ? ' on' : ''}`} aria-pressed={h === hours} onClick={() => setHours(h)}>{h}시간</button>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <ProfileStrip job={job} />
-
-      {ctx.status === 'done' && (
-        <div className="seg" role="group" aria-label="평면도 기준">
-          <button className={view === 'general' ? 'on' : ''} aria-pressed={view === 'general'} onClick={() => setView('general')}>일반 판정</button>
-          <button className={view === 'mine' ? 'on' : ''} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 상황 반영</button>
-        </div>
-      )}
-
-      {guess.phase === 'guessing'
-        ? <GuessList rooms={inPlan} answers={guess.answers}
-            onAnswer={(id, v) => setGuess((g) => ({ ...g, answers: { ...g.answers, [id]: v } }))}
-            onReveal={() => setGuess({ ...guess, phase: 'revealed' })} onCancel={() => setGuess({ phase: 'off', answers: {} })} />
-        : (
-          <>
-            <div className="layout-bar">
-              <div className="seg" role="group" aria-label="보기 방식">
-                <button className={layout === 'plan' ? 'on' : ''} aria-pressed={layout === 'plan'} onClick={() => setLayout('plan')}>평면도</button>
-                <button className={layout === 'flow' ? 'on' : ''} aria-pressed={layout === 'flow'} onClick={() => setLayout('flow')}>하루 순서</button>
+        <div className="result-grid">
+          <div className="plan-col">
+            {ctx.status === 'done' && (
+              <div className="seg" role="group" aria-label="평면도 기준">
+                <button className={view === 'general' ? 'on' : ''} aria-pressed={view === 'general'} onClick={() => setView('general')}>일반 판정</button>
+                <button className={view === 'mine' ? 'on' : ''} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 상황 반영</button>
               </div>
-              {guess.phase === 'off' && <button className="linklike" onClick={() => setGuess({ phase: 'guessing', answers: {} })}>먼저 내 예상 해보기</button>}
+            )}
+            {guess.phase === 'guessing'
+              ? <GuessList rooms={inPlan} answers={guess.answers}
+                  onAnswer={(id, v) => setGuess((g) => ({ ...g, answers: { ...g.answers, [id]: v } }))}
+                  onReveal={() => setGuess({ ...guess, phase: 'revealed' })} onCancel={() => setGuess({ phase: 'off', answers: {} })} />
+              : (
+                <>
+                  <div className="layout-bar">
+                    <div className="seg" role="group" aria-label="보기 방식">
+                      <button className={layout === 'plan' ? 'on' : ''} aria-pressed={layout === 'plan'} onClick={() => setLayout('plan')}>평면도</button>
+                      <button className={layout === 'flow' ? 'on' : ''} aria-pressed={layout === 'flow'} onClick={() => setLayout('flow')}>하루 순서</button>
+                    </div>
+                    {guess.phase === 'off' && <button className="linklike" onClick={() => setGuess({ phase: 'guessing', answers: {} })}>먼저 내 예상 해보기</button>}
+                  </div>
+                  {guess.phase === 'revealed' && <GuessSummary rooms={inPlan} answers={guess.answers} onRetry={() => setGuess({ phase: 'guessing', answers: {} })} />}
+                  {layout === 'plan'
+                    ? <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={setSel} drawKey={`${view}-${ctx.status}-${guess.phase}`} guess={guess} />
+                    : <DayFlow rooms={inPlan} hOf={hOf} hours={hours} sel={sel} onPick={setSel} guess={guess} />}
+                  <Legend showGuess={guess.phase === 'revealed'} />
+                  {!selected && <p className="tip">방을 눌러 보세요. 판정 근거를 보고, 시간을 고치고, 다르다고 생각하면 바로 다시 판단받을 수 있어요.</p>}
+                </>
+              )}
+          </div>
+          <div className={`side-col${selected ? ' open' : ''}`}>
+            {selected && <button className="scrim" aria-label="닫기" onClick={() => setSel(null)} />}
+            <div className="side-body">
+              {selected
+                ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)} guessed={guess.phase === 'revealed' ? guess.answers[selected.id] : undefined}
+                    setW={(w) => setWeights({ ...weights, [selected.id]: w })}
+                    review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
+                    onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
+                    onClose={() => setSel(null)} />
+                : <p className="desk-only side-empty">왼쪽에서 방을 누르면 판정 근거와 시간 조절이 여기에 나와요.</p>}
             </div>
-            {guess.phase === 'revealed' && <GuessSummary rooms={inPlan} answers={guess.answers} onRetry={() => setGuess({ phase: 'guessing', answers: {} })} />}
-            {layout === 'plan'
-              ? <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={pick} drawKey={`${view}-${ctx.status}-${guess.phase}`} guess={guess} />
-              : <DayFlow rooms={inPlan} hOf={hOf} hours={hours} sel={sel} onPick={pick} guess={guess} />}
-            <Legend showGuess={guess.phase === 'revealed'} />
-          </>
-        )}
-
-      <div ref={detailRef}>
-        {selected
-          ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)} guessed={guess.phase === 'revealed' ? guess.answers[selected.id] : undefined}
-              setW={(w) => setWeights({ ...weights, [selected.id]: w })}
-              review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
-              onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
-              onClose={() => setSel(null)} />
-          : <p className="tip">방을 누르면 판정 근거를 보고, 시간을 고치고, 다르다고 생각하는 판정은 바로 다시 판단받을 수 있어요.</p>}
+          </div>
+        </div>
       </div>
 
-      <ContextBox job={job} base={[...base, ...custom]} ctx={ctx} setCtx={setCtx} onDone={() => setView('mine')} />
-
-      {tasks.some((t) => t.changed) && (
-        <section className="revs">
-          <h2>개정 이력</h2>
-          <ol>
-            {tasks.filter((t) => t.changed).map((t) => (
-              <li key={t.id}>
-                <span className="rev">△{t.rev}</span>
-                <div>
-                  <button className="linklike" onClick={() => pick(t.id)}>{(t.short || shortName(t.text))}</button>
-                  <p>{t.notMine ? '내 일 아님으로 뺐어요.' : `${KIND_TEXT[kindOf(t.before)]} → ${KIND_TEXT[kindOf(t)]}`}
-                    <span className="by">{t.source === 'review' ? ', 재심' : ', 내 상황'}</span></p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+      {visited.me && (
+        <div className="panel" hidden={tab !== 'me'}>
+          <ContextBox job={job} base={[...base, ...custom]} ctx={ctx} setCtx={setCtx} onDone={() => { setView('mine'); go('result') }} />
+          <CustomTask job={job} count={custom.length} onAdd={(t) => setCustom([...custom, t])} />
+          {changedCount > 0 && (
+            <section className="revs">
+              <h2>개정 이력</h2>
+              <ol>
+                {tasks.filter((t) => t.changed).map((t) => (
+                  <li key={t.id}>
+                    <span className="rev">△{t.rev}</span>
+                    <div>
+                      <button className="linklike" onClick={() => { setSel(t.id); go('result') }}>{t.short || shortName(t.text)}</button>
+                      <p>{t.notMine ? '내 일 아님으로 뺐어요.' : `${KIND_TEXT[kindOf(t.before)]} → ${KIND_TEXT[kindOf(t)]}`}
+                        <span className="by">{t.source === 'review' ? ', 재심' : ', 내 상황'}</span></p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {off.length > 0 && (
+            <section className="off">
+              <h2>하지 않는 일 <span className="count">{off.length}</span></h2>
+              <ul>
+                {off.map((t) => (
+                  <li key={t.id}>
+                    <span>{t.short || shortName(t.text)}{t.notMine && <em>, 내 상황상 내 일 아님</em>}</span>
+                    {!t.notMine && <button className="linklike" onClick={() => setWeights({ ...weights, [t.id]: 2 })}>되살리기</button>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       )}
 
-      {off.length > 0 && (
-        <section className="off">
-          <h2>하지 않는 일 <span className="count">{off.length}</span></h2>
-          <ul>
-            {off.map((t) => (
-              <li key={t.id}>
-                <span>{(t.short || shortName(t.text))}{t.notMine && <em>, 내 상황상 내 일 아님</em>}</span>
-                {!t.notMine && <button className="linklike" onClick={() => setWeights({ ...weights, [t.id]: 2 })}>되살리기</button>}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {visited.info && (
+        <div className="panel" hidden={tab !== 'info'}>
+          <ProfileStrip job={job} />
+          <section className="trust">
+            <h2>이 판정을 얼마나 믿을 수 있을까요</h2>
+            <p className="trust-big"><b>{CHECK.agree}%</b> 사람 판정과 같았어요</p>
+            <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교했어요. AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%). 그래서 이 화면의 시간은 낙관적인 쪽일 수 있어요.</p>
+            <p className="fine">판정 {meta?.scorer || '생성형 AI'}</p>
+          </section>
+          {notTasks.length > 0 && (
+            <details className="fine-d">
+              <summary>과업이 아닌 문장 {notTasks.length}개는 평면도에서 뺐어요</summary>
+              <ul>{notTasks.map((t) => <li key={t.id}>{t.text}</li>)}</ul>
+            </details>
+          )}
+        </div>
       )}
 
-      <CustomTask job={job} count={custom.length} onAdd={(t) => setCustom([...custom, t])} />
-      {notTasks.length > 0 && (
-        <details className="fine-d">
-          <summary>과업이 아닌 문장 {notTasks.length}개는 평면도에서 뺐어요</summary>
-          <ul>{notTasks.map((t) => <li key={t.id}>{t.text}</li>)}</ul>
-        </details>
+      {visited.next && (
+        <div className="panel" hidden={tab !== 'next'}>
+          <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} onCourses={setCourses} courses={courses}
+            plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', exposed: exposed.map((t) => ({ name: t.short || shortName(t.text), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map((t) => t.short || shortName(t.text)) }} />
+        </div>
       )}
-
-      <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} onCourses={setCourses} courses={courses}
-        plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', exposed: exposed.map((t) => ({ name: t.short || shortName(t.text), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map((t) => t.short || shortName(t.text)) }} />
-
-      <p className="fine">판정 {meta?.scorer || '생성형 AI'}, 사람 판정 {CHECK.n}과업과 비교하면 {CHECK.agree}%가 같고, AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%).</p>
     </section>
   )
 }
@@ -398,7 +427,7 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const H = Math.round(W * (rooms.length <= 3 || W > 560 ? 0.62 : 0.95))
+  const H = Math.max(360, Math.round(W * (W > 700 ? 0.78 : rooms.length <= 3 ? 0.8 : 1.15)))
   const rects = squarify(rooms.map((t) => ({ id: t.id, v: hOf(t) || 0.0001, t })))
   if (!rooms.length) return <div className="floor empty" ref={box} />
   return (
@@ -428,40 +457,37 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess }) {
 
 const isMiss = (t, guess) => !!guess && guess.phase === 'revealed' && guess.answers[t.id] && (guess.answers[t.id] === 'yes') !== isExposed(t)
 
-// 고용24가 본 이 직업의 모습(212D05·212D07, 직업 간 비교 0~100). 평면도가 직업마다 비슷해 보인다는 지적으로 추가
+// 고용24가 본 이 직업의 모습(212D05·212D07, 직업 간 비교 0~100). '직업 정보' 탭의 본문이다.
 function ProfileStrip({ job }) {
   const p = job.profile || {}
-  if (!p.abil?.length && p.info == null) return null
   const top = (n) => Math.max(1, 100 - n)
   const list = (a) => (a || []).map((x) => `${x.name} ${x.v}`).join(', ')
+  if (!p.abil?.length && p.info == null) return <p className="lead-s">이 직업의 고용24 상세 정보가 없어요.</p>
   return (
     <section className="profile" aria-label="고용24가 본 이 직업">
       <h2>고용24가 본 {job.jobNm}</h2>
       {p.info != null && (
-        <div className="bars">
-          <div className="bar-row">
-            <span>정보를 다루는 활동</span>
-            <span className="bar" aria-hidden="true"><i className="info" style={{ width: `${p.info}%` }} /></span>
-            <span className="bar-v">{p.info}<em>, 상위 {top(p.infoPct)}%</em></span>
+        <>
+          <p className="profile-say">{p.info >= p.phys + 15 ? '정보를 다루는 활동이 몸·대면 활동보다 훨씬 중요한 직업이에요.' : p.phys >= p.info + 15 ? '몸이나 현장, 대면으로 하는 활동이 정보 활동보다 더 중요한 직업이에요.' : '정보를 다루는 활동과 몸·대면 활동이 비슷하게 중요한 직업이에요.'}</p>
+          <div className="bars">
+            <div className="bar-row">
+              <span>정보를 다루는 활동</span>
+              <span className="bar" aria-hidden="true"><i className="info" style={{ width: `${p.info}%` }} /></span>
+              <span className="bar-v">{p.info}<em>, 상위 {top(p.infoPct)}%</em></span>
+            </div>
+            <div className="bar-row">
+              <span>몸·현장·대면 활동</span>
+              <span className="bar" aria-hidden="true"><i className="phys" style={{ width: `${p.phys}%` }} /></span>
+              <span className="bar-v">{p.phys}<em>, 상위 {top(p.physPct)}%</em></span>
+            </div>
           </div>
-          <div className="bar-row">
-            <span>몸·현장·대면 활동</span>
-            <span className="bar" aria-hidden="true"><i className="phys" style={{ width: `${p.phys}%` }} /></span>
-            <span className="bar-v">{p.phys}<em>, 상위 {top(p.physPct)}%</em></span>
-          </div>
-        </div>
+        </>
       )}
-      {p.info != null && (
-        <p className="profile-say">{p.info >= p.phys + 15 ? '정보를 다루는 활동이 몸·대면 활동보다 훨씬 중요한 직업이에요.' : p.phys >= p.info + 15 ? '몸이나 현장, 대면으로 하는 활동이 정보 활동보다 더 중요한 직업이에요.' : '정보를 다루는 활동과 몸·대면 활동이 비슷하게 중요한 직업이에요.'}</p>
-      )}
-      <details className="facts-d">
-        <summary>능력·지식·환경 보기</summary>
       <dl className="facts">
         {p.abil?.length > 0 && (<><dt>가장 중요한 능력</dt><dd>{list(p.abil)}</dd></>)}
         {p.knwl?.length > 0 && (<><dt>중요한 지식</dt><dd>{list(p.knwl)}</dd></>)}
         {p.env?.length > 0 && (<><dt>일하는 환경</dt><dd>{list(p.env)}</dd></>)}
       </dl>
-      </details>
       <p className="fine">고용24 직업정보(직업 간 비교 0~100). 활동 점수는 AI 노출 비율과 같은 방향이었어요(461개 직업, 상관 0.67).</p>
     </section>
   )
@@ -779,40 +805,76 @@ function CustomTask({ job, onAdd, count }) {
   )
 }
 
-// 다음 행동: 기본값은 '남아서 적응'. 추천하지 않은 경로도 함께 보여 준다(화면 규칙)
+// 다음 행동: 경로 3개를 큰 카드로 보이고, 누르면 그 경로만 한 화면으로 열린다(잡케어처럼 한 번에 하나).
+// 기본값은 '남아서 적응'이고 추천하지 않은 경로도 함께 보여 준다(화면 규칙). 한 번 연 경로는 숨기기만 해서 만든 계획이 남는다.
 function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, plan }) {
+  const [act, setAct] = useState(null) // null | stay | move | shift
+  const [opened, setOpened] = useState({})
+  const open = (k) => { setAct(k); setOpened((o) => ({ ...o, [k]: true })); window.scrollTo(0, 0) }
+  const adj = job.adjacent || []
+  const sub = (title, rec, children, k) => (
+    <div className="sub" hidden={act !== k}>
+      <button className="back" onClick={() => setAct(null)}>다른 경로 보기</button>
+      <h2>{title} {rec ? <span className="tag rec">기본 추천</span> : <span className="tag">추천하지 않음</span>}</h2>
+      {opened[k] && children}
+    </div>
+  )
   return (
-    <section className="next">
-      <h2>비워지는 시간으로 할 수 있는 것</h2>
-      <article className="path main">
-        <header><h3>남아서 적응</h3><span className="tag rec">기본 추천</span></header>
-        <p>{exposedCount > 0
-          ? `빗금 방에 AI 도구를 써 보고, 비워지는 약 ${fmtHours(freed)}을 흰 방(사람 몫) 쪽으로 옮기는 방향이에요.`
-          : '지금 평면도는 대부분 흰 방이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
-        <Courses keyword={job.courseKeyword} ncs={job.ncs || []} onLoaded={onCourses} />
-        <PlanBuilder job={job} freed={freed} courses={courses} plan={plan} />
-      </article>
-      <article className="path">
-        <header><h3>인접 직업으로 이동</h3><span className="tag">추천하지 않음</span></header>
-        <p className="fine">고용24 직업정보의 관련 직업과 능력·지식·업무환경 유사도로 골랐어요. 빗금 비율이 낮다고 더 좋은 직업이라는 뜻은 아니에요.</p>
-        <ul className="adj">
-          {(job.adjacent || []).map((a) => (
-            <li key={a.jobCd}>
-              <button className="adj-btn" onClick={() => onPickJob({ jobCd: a.jobCd })}>
-                <span className="adj-name">{a.jobNm}</span>
-                <span className="adj-bar" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></span>
-                <span className="adj-meta">빗금 과업 {Math.round(a.exposure * 100)}%, {a.source === 'official' ? '고용24 관련 직업' : '능력 유사'}, 평면도 보기</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </article>
-      <article className="path">
-        <header><h3>새 분야로 전환</h3><span className="tag">추천하지 않음</span></header>
-        <p className="fine">다른 분야가 궁금하면 고용24 잡케어에서 관심사를 문장으로 적어 직업 추천을 받아 볼 수 있어요(로그인 필요).</p>
-        <a className="quiet" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기</a>
-      </article>
-    </section>
+    <>
+      <div className="paths" hidden={act !== null}>
+        <h2>비워지는 시간으로 무엇을 할까요</h2>
+        <button className="path-card main" onClick={() => open('stay')}>
+          <span className="pc-tag">기본 추천</span>
+          <span className="pc-title">남아서 적응</span>
+          <span className="pc-line">{exposedCount > 0 ? `비워지는 약 ${fmtHours(freed)}을 사람 몫 일로 옮겨요` : '하던 일을 이어 가며 AI 도구를 조금 더해요'}</span>
+          <span className="pc-more">훈련과정과 90일 계획 보기</span>
+        </button>
+        <button className="path-card" onClick={() => open('move')}>
+          <span className="pc-tag">추천하지 않음</span>
+          <span className="pc-title">인접 직업으로 이동</span>
+          <span className="pc-line">{adj.map((a) => a.jobNm).join(', ') || '비슷한 직업'}</span>
+          <span className="pc-more">직업 {adj.length}개의 평면도 보기</span>
+        </button>
+        <button className="path-card" onClick={() => open('shift')}>
+          <span className="pc-tag">추천하지 않음</span>
+          <span className="pc-title">새 분야로 전환</span>
+          <span className="pc-line">관심사에서 시작해 다른 분야를 찾아요</span>
+          <span className="pc-more">고용24 잡케어 안내 보기</span>
+        </button>
+      </div>
+
+      {sub('남아서 적응', true, (
+        <>
+          <p className="lead-s">{exposedCount > 0 ? `빗금 방에 AI 도구를 써 보고, 비워지는 약 ${fmtHours(freed)}을 흰 방(사람 몫) 쪽으로 옮기는 방향이에요.` : '지금 평면도는 대부분 흰 방이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
+          <Courses keyword={job.courseKeyword} ncs={job.ncs || []} onLoaded={onCourses} />
+          <PlanBuilder job={job} freed={freed} courses={courses} plan={plan} />
+        </>
+      ), 'stay')}
+
+      {sub('인접 직업으로 이동', false, (
+        <>
+          <p className="lead-s">고용24 직업정보의 관련 직업과 능력·지식·업무환경 유사도로 골랐어요. 빗금 비율이 낮다고 더 좋은 직업이라는 뜻은 아니에요.</p>
+          <ul className="adj">
+            {adj.map((a) => (
+              <li key={a.jobCd}>
+                <button className="adj-btn" onClick={() => onPickJob({ jobCd: a.jobCd })}>
+                  <span className="adj-name">{a.jobNm}</span>
+                  <span className="adj-bar" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></span>
+                  <span className="adj-meta">빗금 과업 {Math.round(a.exposure * 100)}%, {a.source === 'official' ? '고용24 관련 직업' : '능력 유사'}. 눌러서 평면도 보기</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ), 'move')}
+
+      {sub('새 분야로 전환', false, (
+        <>
+          <p className="lead-s">다른 분야가 궁금하면 고용24 잡케어에서 관심사를 문장으로 적어 직업 추천을 받아 볼 수 있어요(로그인 필요). 이 서비스는 지금 직업의 평면도에 집중해요.</p>
+          <a className="secondary linkbtn" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기</a>
+        </>
+      ), 'shift')}
+    </>
   )
 }
 
