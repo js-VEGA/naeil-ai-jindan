@@ -47,6 +47,8 @@ def main():
     # 14_short_titles.py 가 만든 방 이름(없으면 화면이 문장 앞부분으로 대신한다)
     st_f = PROC / "short_titles.json"
     short = json.loads(st_f.read_text("utf-8")) if st_f.exists() else {}
+    # 15_job_profile.py 의 '고용24가 본 이 직업의 모습'(능력·지식·업무환경·활동)
+    profiles = json.loads((PROC / "job_profiles.json").read_text("utf-8"))
     index, n_tasks, n_files = [], 0, 0
     for cd, ts in by_job.items():
         m = jobs_meta[cd]
@@ -59,6 +61,7 @@ def main():
                          "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
         job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]),
+               "profile": profiles.get(cd, {}),
                "adjacent": [{"jobCd": a["jobCd"], "jobNm": jobs_meta[a["jobCd"]]["jobNm"], "source": a["source"],
                             "exposure": round(float(sc_job[a["jobCd"]]["exposure"]), 3)} for a in adj.get(cd, []) if a["jobCd"] in sc_job],
                "ncs": [{"code": c, "name": ncs_name.get(c, c)} for c in picks.get(cd, [])], "tasks": rows}

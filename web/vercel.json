@@ -19,6 +19,10 @@
     "api/review.py": {
       "maxDuration": 40,
       "includeFiles": "api/_*"
+    },
+    "api/plan.py": {
+      "maxDuration": 60,
+      "includeFiles": "api/_*"
     }
   },
   "headers": [

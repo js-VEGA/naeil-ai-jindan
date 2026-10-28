@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 N = 3
-TAGS = (("jobAbil", "jobAblNm", "jobAblStatus"), ("knwldg", "knwldgNm", "knwldgStatus"), ("jobsEnv", "jobEnvNm", "jobEnvStatus"))
+TAGS = (("jobAbil", "jobAblNm", "jobAblStatus"), ("Knwldg", "knwldgNm", "knwldgStatus"), ("jobsEnv", "jobEnvNm", "jobEnvStatus"))
 
 
 def vec(cd):
