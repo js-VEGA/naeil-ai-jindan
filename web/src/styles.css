@@ -395,3 +395,11 @@ textarea, .search { font-size: 17px; }
 @media (min-width: 900px) { .page:not(.wide) { max-width: 1040px; } .home-head h1 { font-size: 3rem; } }
 .ctx-nudge { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--cobalt); }
 .ctx-nudge p { font-size: 1.05rem; margin-bottom: 12px; }
+
+/* 일의 조건(직업 정보 탭) */
+.facts-sec { margin-bottom: 40px; }
+:where(.facts-sec) h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: 12px; }
+.wage-big { font-size: 1.2rem; }
+.wage-big b { display: block; font-size: clamp(2.2rem, 9vw, 3.2rem); font-weight: 900; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.outlook { margin: 20px 0; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.outlook > p:first-child { font-size: 1.2rem; font-weight: 700; line-height: 1.5; }

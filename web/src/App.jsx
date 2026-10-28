@@ -389,6 +389,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
 
       {visited.info && (
         <div className="panel" hidden={tab !== 'info'}>
+          <Facts job={job} />
           <ProfileStrip job={job} />
           <section className="trust">
             <h2>이 판정을 얼마나 믿을 수 있을까요</h2>
@@ -507,6 +508,41 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess, after, freed, onFr
 }
 
 const isMiss = (t, guess) => !!guess && guess.phase === 'revealed' && guess.answers[t.id] && (guess.answers[t.id] === 'yes') !== isExposed(t)
+
+
+// 일의 조건: 임금·만족도·전망(212D04), 되는 길·관련 학과·자격(212D01), 직업사전(212D50). 전망은 고용24 문장 그대로만 보인다
+function Facts({ job }) {
+  const f = job.facts || {}
+  const won = (n) => `${n.toLocaleString('ko-KR')}만원`
+  if (!f.sal && !f.outlook && !f.way) return null
+  return (
+    <section className="facts-sec" aria-label="일의 조건">
+      <h2>일의 조건</h2>
+      {f.sal && (
+        <div className="wage">
+          <p className="wage-big">중간 임금 <b>{won(f.sal.mid)}</b></p>
+          <p className="fine">아래 25% {won(f.sal.low)}, 위 25% {won(f.sal.high)}. {f.sal.year}년 고용24 조사(연 기준).{f.satis != null ? ` 직업 만족도 ${f.satis}점.` : ''}</p>
+        </div>
+      )}
+      {f.outlook && (
+        <blockquote className="outlook">
+          <p>{f.outlook}</p>
+          <p className="fine">고용24 직업정보의 문장이에요. 이 서비스의 예측이 아니고, 일의 변화는 과업별 평면도와 함께 봐 주세요.</p>
+        </blockquote>
+      )}
+      {(f.way || f.dict) && (
+        <dl className="facts">
+          {f.way && (<><dt>이 일을 하려면</dt><dd>{f.way}</dd></>)}
+          {f.dict?.eduLevel && (<><dt>일반적인 학력</dt><dd>{f.dict.eduLevel}</dd></>)}
+          {f.dict?.skillYear && (<><dt>숙련하는 데</dt><dd>{f.dict.skillYear}</dd></>)}
+          {f.majors?.length > 0 && (<><dt>관련 학과</dt><dd>{f.majors.join(', ')}</dd></>)}
+          {(f.certs?.length > 0 || f.dict?.certLic) && (<><dt>관련 자격</dt><dd>{f.dict?.certLic || f.certs.join(', ')}</dd></>)}
+          {f.dict?.connectJob && (<><dt>이어지는 직업</dt><dd>{f.dict.connectJob}</dd></>)}
+        </dl>
+      )}
+    </section>
+  )
+}
 
 // 고용24가 본 이 직업의 모습(212D05·212D07, 직업 간 비교 0~100). '직업 정보' 탭의 본문이다.
 function ProfileStrip({ job }) {

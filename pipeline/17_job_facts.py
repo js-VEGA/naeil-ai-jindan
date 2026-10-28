@@ -1,0 +1,73 @@
+"""
+17_job_facts.py — 직업 정보 탭에 보여 줄 '일의 조건'을 data/raw 에서 뽑는다 (API 호출 없음).
+
+쓰는 원자료(모두 이미 받아 둔 것): 212D04 임금·직업만족도·전망, 212D01 되는 길·관련 학과·관련 자격, 212D50 직업사전 상세(직업명이 맞는 131개 직업만),
+212L50 은 직업명 매칭(dict_match.json)으로 쓴다.
+전망은 고용24가 적은 첫 문장 그대로만 싣는다. 같은 파일의 비율 표(증가/감소 %)는 D01 요약과 숫자가 서로 달라서 쓰지 않는다
+(이유: 두 값이 어긋난 채 '감소 32%'만 보이면 직업이 줄어든다는 단정으로 읽힐 수 있다).
+출력: data/processed/job_facts.json  {jobCd: {sal:{year,low,mid,high}, satis, outlook, way, majors[], certs[], dict:{...}}}
+"""
+import json
+import re
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW = ROOT / "data" / "raw"
+OUT = ROOT / "data" / "processed" / "job_facts.json"
+
+
+def txt(r, tag):
+    return re.sub(r"\s+", " ", (r.findtext(tag) or "").strip())
+
+
+def sentences(s, n):
+    parts = re.split(r"(?<=[다요])\.\s+", s.strip())
+    return " ".join(p if p.endswith(".") else p + "." for p in parts[:n]).strip()
+
+
+def main():
+    match = json.loads((RAW / "dict_match.json").read_text("utf-8"))
+    jobs = json.loads((RAW / "job_list.json").read_text("utf-8"))
+    codes = [j["jobCd"] for j in jobs] if isinstance(jobs, list) else list(jobs)
+    out = {}
+    for cd in codes:
+        f4, f1 = RAW / "212D04" / f"{cd}.xml", RAW / "212D01" / f"{cd}.xml"
+        if not f4.exists():
+            continue
+        r4 = ET.parse(f4).getroot()
+        rec = {}
+        sal = txt(r4, "sal")
+        m = re.search(r"조사년도:\s*(\d{4})년.*?하위\(25%\)\s*([\d,]+)만원.*?평균\(50%\)\s*([\d,]+)만원.*?상위\(25%\)\s*([\d,]+)만원", sal)
+        if m:
+            rec["sal"] = {"year": int(m[1]), "low": int(m[2].replace(",", "")), "mid": int(m[3].replace(",", "")), "high": int(m[4].replace(",", ""))}
+        sat = txt(r4, "jobSatis")
+        if sat.isdigit():
+            rec["satis"] = int(sat)
+        first = (r4.findtext("jobProspect") or "").strip().split("\n")[0].strip()
+        if first:
+            rec["outlook"] = first[:140]
+        if f1.exists():
+            r1 = ET.parse(f1).getroot()
+            way = txt(r1, "way")
+            if way:
+                rec["way"] = sentences(way, 1)[:200]
+            rec["majors"] = [x.findtext("majorNm").strip() for x in r1.iter("relMajorList") if x.findtext("majorNm")][:6]
+            rec["certs"] = [re.sub(r"\s*[（(]국가.*?[)）]\s*$", "", x.findtext("certNm").strip()) for x in r1.iter("relCertList") if x.findtext("certNm")][:6]
+        for e in match.get(cd, [])[:1]:
+            fd = RAW / "212D50" / f"{e['dJobCd']}_{e['dJobCdSeq']}.xml"
+            if fd.exists():
+                rd = ET.parse(fd).getroot()
+                d = {k: txt(rd, k) for k in ("workSum", "eduLevel", "skillYear", "certLic", "connectJob")}
+                d = {k: v for k, v in d.items() if v}
+                if d:
+                    rec["dict"] = d
+        out[cd] = rec
+    OUT.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+    n = len(out)
+    print(f"직업 {n}개, 임금 {sum('sal' in v for v in out.values())}, 만족도 {sum('satis' in v for v in out.values())}, 전망 {sum('outlook' in v for v in out.values())}, "
+          f"되는 길 {sum('way' in v for v in out.values())}, 직업사전 {sum('dict' in v for v in out.values())}")
+
+
+if __name__ == "__main__":
+    main()
