@@ -26,7 +26,7 @@ const shortName = (s) => {
   return t.length > 22 ? `${t.slice(0, 21)}…` : t
 }
 const kindOf = (t) => (t.notMine ? 'away' : !isExposed(t) ? 'human' : t.role === '보조형' ? 'assist' : 'major')
-const KIND_TEXT = { major: 'AI 중심 · AI가 대부분 하고 사람은 검수', assist: 'AI 보조 · 사람이 하고 AI가 거듦', human: '사람 몫', away: '내 일 아님' }
+const KIND_TEXT = { major: 'AI 중심, AI가 대부분 하고 사람은 검수', assist: 'AI 보조, 사람이 하고 AI가 거듦', human: '사람 몫', away: '내 일 아님' }
 // 방 안에 짧게 쓰는 이름과, 방을 눌렀을 때 보이는 한 줄 설명(두 종류가 헷갈린다는 사용자 피드백으로 추가)
 const KIND_SHORT = { major: 'AI 중심', assist: 'AI 보조', human: '사람 몫', away: '' }
 const KIND_EXPLAIN = {
@@ -92,7 +92,7 @@ export default function App() {
         <button className="wordmark" onClick={goHome} aria-label="처음 화면으로">
           <PlanGlyph />내 일 평면도
         </button>
-        <span className="top-note">AI 진단 · 로그인 없음</span>
+        <span className="top-note">AI 진단, 로그인 없음</span>
       </header>
       <main>
         {error && <p className="alert" role="alert">{error}</p>}
@@ -149,14 +149,14 @@ function Home({ jobs, meta, onPick, busy }) {
           <>
             <p className="hint" aria-live="polite">
               {matched.length ? `${matched.length}개 직업${matched.length > 40 ? ' 중 앞 40개' : ''}` : '맞는 직업이 없어요. 이름의 일부만 적어 보세요.'}
-              {busy ? ' · 불러오는 중' : ''}
+              {busy ? ', 불러오는 중' : ''}
             </p>
             <ul className="results">
               {matched.slice(0, 40).map((j) => (
                 <li key={j.jobCd}>
                   <button onClick={() => onPick(j)} disabled={busy}>
                     <span className="r-name">{j.jobNm}</span>
-                    <span className="r-meta">{j.group} · 과업 {j.n}개</span>
+                    <span className="r-meta">{j.group}, 과업 {j.n}개</span>
                   </button>
                 </li>
               ))}
@@ -186,7 +186,7 @@ function SamplePlan() {
       <div className="sp sp-c room major"><span>결산서</span></div>
       <div className="sp sp-d room assist"><span>재무 분석</span></div>
       <div className="sp sp-e room away"><span>세무 위탁</span></div>
-      <span className="sample-cap">예시 · 회계사무원</span>
+      <span className="sample-cap">예시, 회계사무원</span>
     </div>
   )
 }
@@ -239,9 +239,9 @@ function Plan({ job, meta, onBack, onPickJob }) {
 
   return (
     <section className="plan-page">
-      <button className="back" onClick={onBack}>← 다른 직업</button>
-      <p className="eyebrow">{job.group}</p>
+      <button className="back" onClick={onBack}>다른 직업 고르기</button>
       <h1 className="job-title">{job.jobNm}</h1>
+      <p className="job-meta">{job.group} 직업, 과업 {job.tasks.filter(isTask).length}개</p>
 
       <div className="verdict-line">
         {inPlan.length === 0
@@ -250,8 +250,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
             <p className="big-claim">하루 {hours}시간 중 <mark>약 {fmtHours(freed)}</mark>이<br className="br-m" /> 비워질 수 있어요</p>
           )}
         <p className="sub-claim">
-          빗금 친 방 {exposed.length}개는 AI 도구로 시간을 절반 넘게 줄일 수 있는 과업이에요. 그 절반만큼을 비는 시간으로 셌어요.
-          흰 방 {inPlan.length - exposed.length}개는 사람이 맡는 일이에요.
+          빗금 친 방 {exposed.length}개는 AI 도구로 시간을 절반 넘게 줄일 수 있어요. 그 절반을 비는 시간으로 셌어요.
         </p>
         <div className="hours" role="group" aria-label="하루 근무 시간">
           <span>하루 근무</span>
@@ -313,7 +312,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
                 <div>
                   <button className="linklike" onClick={() => pick(t.id)}>{(t.short || shortName(t.text))}</button>
                   <p>{t.notMine ? '내 일 아님으로 뺐어요.' : `${KIND_TEXT[kindOf(t.before)]} → ${KIND_TEXT[kindOf(t)]}`}
-                    <span className="by">{t.source === 'review' ? ' · 재심' : ' · 내 상황'}</span></p>
+                    <span className="by">{t.source === 'review' ? ', 재심' : ', 내 상황'}</span></p>
                 </div>
               </li>
             ))}
@@ -327,7 +326,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
           <ul>
             {off.map((t) => (
               <li key={t.id}>
-                <span>{(t.short || shortName(t.text))}{t.notMine && <em> · 내 상황상 내 일 아님</em>}</span>
+                <span>{(t.short || shortName(t.text))}{t.notMine && <em>, 내 상황상 내 일 아님</em>}</span>
                 {!t.notMine && <button className="linklike" onClick={() => setWeights({ ...weights, [t.id]: 2 })}>되살리기</button>}
               </li>
             ))}
@@ -346,7 +345,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
       <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} onCourses={setCourses} courses={courses}
         plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', exposed: exposed.map((t) => ({ name: t.short || shortName(t.text), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map((t) => t.short || shortName(t.text)) }} />
 
-      <p className="fine">판정 {meta?.scorer || '생성형 AI'} · 사람 판정 {CHECK.n}과업과 비교하면 {CHECK.agree}%가 같고, AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%).</p>
+      <p className="fine">판정 {meta?.scorer || '생성형 AI'}, 사람 판정 {CHECK.n}과업과 비교하면 {CHECK.agree}%가 같고, AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%).</p>
     </section>
   )
 }
@@ -414,10 +413,10 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess }) {
         return (
           <button key={`${drawKey}-${t.id}`} className={`room ${k}${sel === t.id ? ' sel' : ''}${t.split ? ' split' : ''}${miss ? ' miss' : ''}`}
             style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`, animationDelay: `${i * 45}ms` }}
-            aria-label={`${t.text} · ${KIND_TEXT[k]} · ${fmtHours(hOf(t))}${t.changed ? ' · 개정됨' : ''}`}
+            aria-label={`${t.text}, ${KIND_TEXT[k]}, ${fmtHours(hOf(t))}${t.changed ? ', 개정됨' : ''}`}
             aria-pressed={sel === t.id} onClick={() => onPick(t.id)}>
             {!tiny && <span className="room-name">{(t.short || shortName(t.text))}</span>}
-            <span className="room-h">{fmtHours(hOf(t))}{!tiny && KIND_SHORT[k] ? ` · ${KIND_SHORT[k]}` : ''}{!tiny && t.split ? ' · 판단 갈림' : ''}{!tiny && t.custom ? ' · 검증 전' : ''}</span>
+            <span className="room-h">{fmtHours(hOf(t))}{!tiny && KIND_SHORT[k] ? `, ${KIND_SHORT[k]}` : ''}{!tiny && t.split ? ', 판단 갈림' : ''}{!tiny && t.custom ? ', 검증 전' : ''}</span>
             {t.changed && <span className="rev">△{t.rev}</span>}
             {miss && <span className="miss-mark" aria-hidden="true">◇</span>}
           </button>
@@ -434,7 +433,7 @@ function ProfileStrip({ job }) {
   const p = job.profile || {}
   if (!p.abil?.length && p.info == null) return null
   const top = (n) => Math.max(1, 100 - n)
-  const list = (a) => (a || []).map((x) => `${x.name} ${x.v}`).join(' · ')
+  const list = (a) => (a || []).map((x) => `${x.name} ${x.v}`).join(', ')
   return (
     <section className="profile" aria-label="고용24가 본 이 직업">
       <h2>고용24가 본 {job.jobNm}</h2>
@@ -443,24 +442,27 @@ function ProfileStrip({ job }) {
           <div className="bar-row">
             <span>정보를 다루는 활동</span>
             <span className="bar" aria-hidden="true"><i className="info" style={{ width: `${p.info}%` }} /></span>
-            <span className="bar-v">{p.info}<em> · 상위 {top(p.infoPct)}%</em></span>
+            <span className="bar-v">{p.info}<em>, 상위 {top(p.infoPct)}%</em></span>
           </div>
           <div className="bar-row">
             <span>몸·현장·대면 활동</span>
             <span className="bar" aria-hidden="true"><i className="phys" style={{ width: `${p.phys}%` }} /></span>
-            <span className="bar-v">{p.phys}<em> · 상위 {top(p.physPct)}%</em></span>
+            <span className="bar-v">{p.phys}<em>, 상위 {top(p.physPct)}%</em></span>
           </div>
         </div>
       )}
       {p.info != null && (
         <p className="profile-say">{p.info >= p.phys + 15 ? '정보를 다루는 활동이 몸·대면 활동보다 훨씬 중요한 직업이에요.' : p.phys >= p.info + 15 ? '몸이나 현장, 대면으로 하는 활동이 정보 활동보다 더 중요한 직업이에요.' : '정보를 다루는 활동과 몸·대면 활동이 비슷하게 중요한 직업이에요.'}</p>
       )}
+      <details className="facts-d">
+        <summary>능력·지식·환경 보기</summary>
       <dl className="facts">
         {p.abil?.length > 0 && (<><dt>가장 중요한 능력</dt><dd>{list(p.abil)}</dd></>)}
         {p.knwl?.length > 0 && (<><dt>중요한 지식</dt><dd>{list(p.knwl)}</dd></>)}
         {p.env?.length > 0 && (<><dt>일하는 환경</dt><dd>{list(p.env)}</dd></>)}
       </dl>
-      <p className="fine">고용24 직업정보(직업 간 비교, 0~100). 활동 점수는 같은 방향으로 AI 노출 비율과 함께 움직였어요(492개 직업 중 461개, 순위상관 0.67).</p>
+      </details>
+      <p className="fine">고용24 직업정보(직업 간 비교 0~100). 활동 점수는 AI 노출 비율과 같은 방향이었어요(461개 직업, 상관 0.67).</p>
     </section>
   )
 }
@@ -485,9 +487,9 @@ function DayFlow({ rooms, hOf, hours, sel, onPick, guess }) {
           <div className="flow-row" key={t.id} style={{ minHeight: Math.max(52, (h / total) * 560) }}>
             <span className="flow-time">{clock(start)}</span>
             <button className={`room ${k}${sel === t.id ? ' sel' : ''}${miss ? ' miss' : ''}`} aria-pressed={sel === t.id} onClick={() => onPick(t.id)}
-              aria-label={`${t.text} · ${KIND_TEXT[k]} · ${fmtHours(h)}`}>
+              aria-label={`${t.text}, ${KIND_TEXT[k]}, ${fmtHours(h)}`}>
               <span className="room-name">{t.short || shortName(t.text)}</span>
-              <span className="room-h">{fmtHours(h)}{KIND_SHORT[k] ? ` · ${KIND_SHORT[k]}` : ''}{t.split ? ' · 판단 갈림' : ''}</span>
+              <span className="room-h">{fmtHours(h)}{KIND_SHORT[k] ? `, ${KIND_SHORT[k]}` : ''}{t.split ? ', 판단 갈림' : ''}</span>
               {t.changed && <span className="rev">△{t.rev}</span>}
               {miss && <span className="miss-mark" aria-hidden="true">◇</span>}
             </button>
@@ -581,7 +583,7 @@ function PlanBuilder({ job, freed, courses, plan }) {
                 <ul>
                   {ph.steps.map((s, i) => {
                     const c = s.courseId && linkOf(s.courseId)
-                    return <li key={i}>{s.text}{c && <> · <a href={c.titleLink} target="_blank" rel="noopener noreferrer">{(titleOf(s.courseId) || '훈련과정').slice(0, 28)}</a></>}</li>
+                    return <li key={i}>{s.text}{c && <>, <a href={c.titleLink} target="_blank" rel="noopener noreferrer">{(titleOf(s.courseId) || '훈련과정').slice(0, 28)}</a></>}</li>
                   })}
                 </ul>
               </li>
@@ -631,19 +633,19 @@ function RoomDetail({ job, t, w, h, guessed, setW, review, onReview, onUndo, onC
     <section className="detail" aria-label="선택한 방">
       <div className="detail-head">
         <span className={`sw ${k}`} aria-hidden="true" />
-        <p className="detail-kind">{KIND_TEXT[k]}{t.split && ' · 3번 판정 중 갈림'}{t.custom && ' · 검증 전 판정'}</p>
+        <p className="detail-kind">{KIND_TEXT[k]}{t.split && ', 3번 판정 중 갈림'}{t.custom && ', 검증 전 판정'}</p>
         <button className="x" onClick={onClose}>닫기</button>
       </div>
       <p className="role-explain">{KIND_EXPLAIN[k]}</p>
-      {guessed && <p className="guess-note">내 예상: {guessed === 'yes' ? '절반 넘게 줄일 수 있어요' : '줄이기 어려워요'} · AI 판정: {isExposed(t) ? '줄일 수 있음' : '줄이기 어려움'}{(guessed === 'yes') === isExposed(t) ? ' (같아요)' : ' (달랐어요)'}</p>}
+      {guessed && <p className="guess-note">내 예상: {guessed === 'yes' ? '절반 넘게 줄일 수 있어요' : '줄이기 어려워요'}, AI 판정: {isExposed(t) ? '줄일 수 있음' : '줄이기 어려움'}{(guessed === 'yes') === isExposed(t) ? ' (같아요)' : ' (달랐어요)'}</p>}
       <p className="detail-task">{t.text}</p>
       <p className="reason"><span className="tag ai">AI 작성</span> {cleanReason(t.reason)}</p>
       {t.changed && t.before && (
-        <p className="was">원래 일반 판정: {KIND_TEXT[kindOf(t.before)]} — {cleanReason(t.before.reason)}</p>
+        <p className="was">원래 일반 판정: {KIND_TEXT[kindOf(t.before)]}. {cleanReason(t.before.reason)}</p>
       )}
 
       <div className="row-ctrl" role="group" aria-label="이 일에 쓰는 시간">
-        <span>시간{w > 0 ? ` · ${fmtHours(h)}` : ''}</span>
+        <span>시간{w > 0 ? `, ${fmtHours(h)}` : ''}</span>
         {WEIGHTS.map(([v, label]) => (
           <button key={v} className={`chip${w === v ? ' on' : ''}`} aria-pressed={w === v} onClick={() => setW(v)}>{label}</button>
         ))}
@@ -663,7 +665,7 @@ function RoomDetail({ job, t, w, h, guessed, setW, review, onReview, onUndo, onC
             <button className="primary" onClick={ask} disabled={st.status === 'loading'}>
               {st.status === 'loading' ? <Waiting label="다시 보는 중" /> : 'AI에게 다시 판단받기'}
             </button>
-            <a className="quiet" href={`${APPEAL_URL}${APPEAL_URL.includes('?') ? '&' : '?'}task=${encodeURIComponent(t.id)}`} target="_blank" rel="noopener noreferrer">공식 이의 신청 ↗</a>
+            <a className="quiet" href={`${APPEAL_URL}${APPEAL_URL.includes('?') ? '&' : '?'}task=${encodeURIComponent(t.id)}`} target="_blank" rel="noopener noreferrer">공식 이의 신청</a>
           </div>
           {st.status === 'error' && <p className="alert" role="alert">{st.error}</p>}
           {st.status === 'done' && (
@@ -690,7 +692,7 @@ function Waiting({ label }) {
     const id = setInterval(() => setS((x) => x + 1), 1000)
     return () => clearInterval(id)
   }, [])
-  return <span className="waiting"><i aria-hidden="true" />{label} · {s}초</span>
+  return <span className="waiting"><i aria-hidden="true" />{label}, {s}초</span>
 }
 
 // 내 상황 말하기(기능 A): 한두 문장으로 과업 전체를 다시 판정한다
@@ -770,7 +772,7 @@ function CustomTask({ job, onAdd, count }) {
         placeholder="예: 월말 매출 자료를 정리해 보고서를 만든다" disabled={busy || count >= MAX} />
       <div className="review-actions">
         <button className="secondary" onClick={submit} disabled={busy || count >= MAX}>{busy ? <Waiting label="판정하는 중" /> : '방 더하기'}</button>
-        <span className="fine">{text.length}/150 · {count}/{MAX}</span>
+        <span className="fine">{text.length}/150, {count}/{MAX}</span>
       </div>
       {msg && <p className="alert" role="alert">{msg}</p>}
     </details>
@@ -799,7 +801,7 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
               <button className="adj-btn" onClick={() => onPickJob({ jobCd: a.jobCd })}>
                 <span className="adj-name">{a.jobNm}</span>
                 <span className="adj-bar" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></span>
-                <span className="adj-meta">빗금 과업 {Math.round(a.exposure * 100)}% · {a.source === 'official' ? '고용24 관련 직업' : '능력 유사'} · 평면도 보기</span>
+                <span className="adj-meta">빗금 과업 {Math.round(a.exposure * 100)}%, {a.source === 'official' ? '고용24 관련 직업' : '능력 유사'}, 평면도 보기</span>
               </button>
             </li>
           ))}
@@ -808,7 +810,7 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
       <article className="path">
         <header><h3>새 분야로 전환</h3><span className="tag">추천하지 않음</span></header>
         <p className="fine">다른 분야가 궁금하면 고용24 잡케어에서 관심사를 문장으로 적어 직업 추천을 받아 볼 수 있어요(로그인 필요).</p>
-        <a className="quiet" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기 ↗</a>
+        <a className="quiet" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기</a>
       </article>
     </section>
   )
@@ -834,7 +836,7 @@ function Courses({ keyword, ncs, onLoaded }) {
   const list = state.courses || []
   return (
     <div className="courses">
-      <p className="courses-head">국민내일배움카드 훈련과정 <span>{cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`} · 90일 안에 개강</span></p>
+      <p className="courses-head">국민내일배움카드 훈련과정 <span>{cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`}, 90일 안에 개강</span></p>
       {ncs.length > 1 && (
         <div className="quick" role="group" aria-label="훈련 분야">
           {ncs.map((n, i) => <button key={n.code} className={`chip${i === sel ? ' on' : ''}`} aria-pressed={i === sel} onClick={() => setSel(i)}>{n.name}</button>)}
@@ -849,7 +851,7 @@ function Courses({ keyword, ncs, onLoaded }) {
         {list.map((c) => (
           <li key={`${c.trprId}-${c.trprDegr}`}>
             <a href={c.titleLink} target="_blank" rel="noopener noreferrer">{c.title}</a>
-            <span>{c.subTitle} · {fmtDate(c.traStartDate)} 개강</span>
+            <span>{c.subTitle}, {fmtDate(c.traStartDate)} 개강</span>
           </li>
         ))}
       </ul>
