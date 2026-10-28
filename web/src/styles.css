@@ -384,3 +384,12 @@ textarea, .search { font-size: 17px; }
 .tabs { grid-template-columns: repeat(5, 1fr); }
 .tabs button { font-size: .95rem; padding: 0 2px; }
 @media (min-width: 900px) { .tabs { grid-template-columns: repeat(5, auto); } .tabs button { font-size: 1rem; padding: 0 28px; } }
+
+/* 첫 화면: 직업 찾기를 먼저, 예시 그림은 그 아래(넓은 화면은 오른쪽) */
+.sample { margin: 24px 0 40px; }
+@media (min-width: 900px) {
+  .home { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 56px; grid-template-areas: "head sample" "finder sample" "note note"; align-items: start; }
+  .home-head { grid-area: head; } .finder { grid-area: finder; } .sample { grid-area: sample; height: 340px; margin-top: 12px; } .ainote { grid-area: note; }
+  .sample .room span { font-size: 1rem; }
+}
+@media (min-width: 900px) { .page:not(.wide) { max-width: 1040px; } .home-head h1 { font-size: 3rem; } }

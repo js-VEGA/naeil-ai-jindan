@@ -131,10 +131,8 @@ function Home({ jobs, meta, onPick, busy }) {
     <section className="home">
       <div className="home-head">
         <h1>하루 일을 평면도로 그리면,<br />AI가 비워 줄 방이 보여요</h1>
-        <p className="lead">직업을 고르면 고용24 직업정보의 과업으로 하루를 방처럼 나눠 그려요. 방 크기는 그 일에 쓰는 시간이고,
-          AI 도구로 시간을 절반 넘게 줄일 수 있는 방엔 빗금이 쳐져요.</p>
+        <p className="lead">직업을 고르면 하루 일이 방으로 나뉘어요. AI 도구로 시간을 절반 넘게 줄일 수 있는 방엔 빗금이 쳐져요.</p>
       </div>
-      <SamplePlan />
 
       <div className="finder">
         <label htmlFor="job-q" className="label">내 직업 찾기</label>
@@ -166,6 +164,8 @@ function Home({ jobs, meta, onPick, busy }) {
         {!jobs && <p className="hint">직업 목록을 불러오는 중이에요.</p>}
       </div>
 
+      <SamplePlan />
+
       <details className="ainote">
         <summary>이 진단은 생성형 AI를 써요 <span className="tag ai">AI 작성</span></summary>
         <p>과업 판정과 한 문장 근거는 생성형 AI(LLM)가 썼어요. 판정 기준은 하나예요.
@@ -186,7 +186,7 @@ function SamplePlan() {
       <div className="sp sp-c room major"><span>결산서</span></div>
       <div className="sp sp-d room assist"><span>재무 분석</span></div>
       <div className="sp sp-e room away"><span>세무 위탁</span></div>
-      <span className="sample-cap">예시, 회계사무원</span>
+      <span className="sample-cap">이런 그림이 나와요. 예시, 회계사무원</span>
     </div>
   )
 }
@@ -615,7 +615,7 @@ function PlanBuilder({ job, freed, courses, plan }) {
         body: JSON.stringify({ job: job.jobNm, context: plan.ctxText || undefined, freedMin: Math.round(freed * 60), exposed: plan.exposed.slice(0, 12), human: plan.human.slice(0, 12),
           courses: list, adjacent: (job.adjacent || []).map((a) => ({ name: a.jobNm, exposure: a.exposure })) }) })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok || !d.ok) return setSt({ status: 'error', error: d.error || '계획을 만들지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      if (!r.ok || !d.ok || !Array.isArray(d.phases)) return setSt({ status: 'error', error: d.error || '계획을 만들지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', res: d, list })
     } catch {
       setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
@@ -687,7 +687,7 @@ function RoomDetail({ job, t, w, h, guessed, setW, review, onReview, onUndo, onC
       const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job: job.jobNm, task: t.text, label: t.label, role: t.role, reason: t.reason, objection }) })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok || !d.ok) return setSt({ status: 'error', error: d.error || '다시 판단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      if (!r.ok || !d.ok || !['E0', 'E1', 'E2'].includes(d.label)) return setSt({ status: 'error', error: d.error || '다시 판단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', res: d })
     } catch {
       setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
@@ -771,7 +771,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone }) {
       const r = await fetch('/api/context', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job: job.jobNm, context, tasks: base.map((t) => ({ id: t.id, text: t.text, label: t.label })) }) })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok || !d.ok) return setCtx({ status: 'error', error: d.error || '다시 그리지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      if (!r.ok || !d.ok || !Array.isArray(d.items)) return setCtx({ status: 'error', error: d.error || '다시 그리지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setCtx({ status: 'done', text: context, read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
       onDone()
     } catch {
@@ -818,7 +818,7 @@ function CustomTask({ job, onAdd, count }) {
     try {
       const r = await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.jobNm, task }) })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok || !d.ok) return setMsg(d.error || '판정하지 못했어요. 잠시 뒤 다시 해 주세요.')
+      if (!r.ok || !d.ok || !['E0', 'E1', 'E2'].includes(d.label)) return setMsg(d.error || '판정하지 못했어요. 잠시 뒤 다시 해 주세요.')
       if (d.label === '과업아님') return setMsg('하는 일로 읽히지 않아요. “~를 한다”처럼 적어 주세요.')
       onAdd({ id: `custom-${Date.now()}`, custom: true, text: task, label: d.label, role: d.role, confidence: d.confidence, reason: d.reason, split: !!d.split })
       setText('')
