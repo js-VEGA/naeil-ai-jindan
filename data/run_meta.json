@@ -79,6 +79,26 @@
    "callsError": 0,
    "seconds": 18,
    "promptNote": "web/api/context.py build_prompt (서비스와 같은 프롬프트)"
+  },
+  {
+   "name": "context_sensitivity",
+   "at": "2026-10-28T21:17:13",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 894
+   },
+   "conditions": {
+    "A": "직원 5명 안팎의 작은 사업장이에요. 서류는 대부분 종이로 다루고, 전화와 대면 응대가 많아요. 쓰는 프로그램은 엑셀 정도예요.",
+    "B": "직원이 수백 명인 조직이에요. ERP와 전자결재, 업무 자동화 도구를 이미 폭넓게 쓰고, 자료는 거의 전산화되어 있어요.",
+    "C": "서울에 살고 있어요. 이 일을 한 지 5년 됐고, 점심에는 보통 커피를 마셔요."
+   },
+   "repeats": 3,
+   "callsOk": 894,
+   "callsError": 0,
+   "seconds": 1159,
+   "promptNote": "web/api/context.py build_prompt (서비스와 같은 프롬프트)"
   }
  ]
 }
