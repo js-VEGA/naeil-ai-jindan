@@ -197,7 +197,10 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const notTasks = job.tasks.filter((t) => !isTask(t))
   const [weights, setWeights] = useState({}) // 과업 id → 0~3 (기본 2)
   const [custom, setCustom] = useState([]) // 직접 더한 과업(서버에 저장하지 않음)
-  const [ctx, setCtx] = useState({ status: 'idle' }) // 내 상황 반영 결과
+  const [ctx, setCtx] = useState({ status: 'idle' }) // 내 상황 반영 결과(done 일 때 입력한 문장 text 포함)
+  const [layout, setLayout] = useState('plan') // plan(평면도) | flow(하루 순서)
+  const [guess, setGuess] = useState({ phase: 'off', answers: {} }) // 기능 B: off | guessing | revealed
+  const [courses, setCourses] = useState([]) // 화면에 보이는 훈련과정(90일 계획에서 고르게 하려고 올려 둔다)
   const [view, setView] = useState('general') // general | mine
   const [reviews, setReviews] = useState({}) // 과업 id → 재심 결과(반영한 것만)
   const [hours, setHours] = useState(8)
@@ -258,6 +261,8 @@ function Plan({ job, meta, onBack, onPickJob }) {
         </div>
       </div>
 
+      <ProfileStrip job={job} />
+
       {ctx.status === 'done' && (
         <div className="seg" role="group" aria-label="평면도 기준">
           <button className={view === 'general' ? 'on' : ''} aria-pressed={view === 'general'} onClick={() => setView('general')}>일반 판정</button>
@@ -265,12 +270,30 @@ function Plan({ job, meta, onBack, onPickJob }) {
         </div>
       )}
 
-      <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={pick} drawKey={`${view}-${ctx.status}`} />
-      <Legend />
+      {guess.phase === 'guessing'
+        ? <GuessList rooms={inPlan} answers={guess.answers}
+            onAnswer={(id, v) => setGuess((g) => ({ ...g, answers: { ...g.answers, [id]: v } }))}
+            onReveal={() => setGuess({ ...guess, phase: 'revealed' })} onCancel={() => setGuess({ phase: 'off', answers: {} })} />
+        : (
+          <>
+            <div className="layout-bar">
+              <div className="seg" role="group" aria-label="보기 방식">
+                <button className={layout === 'plan' ? 'on' : ''} aria-pressed={layout === 'plan'} onClick={() => setLayout('plan')}>평면도</button>
+                <button className={layout === 'flow' ? 'on' : ''} aria-pressed={layout === 'flow'} onClick={() => setLayout('flow')}>하루 순서</button>
+              </div>
+              {guess.phase === 'off' && <button className="linklike" onClick={() => setGuess({ phase: 'guessing', answers: {} })}>먼저 내 예상 해보기</button>}
+            </div>
+            {guess.phase === 'revealed' && <GuessSummary rooms={inPlan} answers={guess.answers} onRetry={() => setGuess({ phase: 'guessing', answers: {} })} />}
+            {layout === 'plan'
+              ? <FloorPlan rooms={inPlan} hOf={hOf} sel={sel} onPick={pick} drawKey={`${view}-${ctx.status}-${guess.phase}`} guess={guess} />
+              : <DayFlow rooms={inPlan} hOf={hOf} hours={hours} sel={sel} onPick={pick} guess={guess} />}
+            <Legend showGuess={guess.phase === 'revealed'} />
+          </>
+        )}
 
       <div ref={detailRef}>
         {selected
-          ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)}
+          ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)} guessed={guess.phase === 'revealed' ? guess.answers[selected.id] : undefined}
               setW={(w) => setWeights({ ...weights, [selected.id]: w })}
               review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
               onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
@@ -320,7 +343,8 @@ function Plan({ job, meta, onBack, onPickJob }) {
         </details>
       )}
 
-      <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} />
+      <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} onCourses={setCourses} courses={courses}
+        plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', exposed: exposed.map((t) => ({ name: t.short || shortName(t.text), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map((t) => t.short || shortName(t.text)) }} />
 
       <p className="fine">판정 {meta?.scorer || '생성형 AI'} · 사람 판정 {CHECK.n}과업과 비교하면 {CHECK.agree}%가 같고, AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%).</p>
     </section>
@@ -363,7 +387,7 @@ function squarify(items) {
   return out
 }
 
-function FloorPlan({ rooms, hOf, sel, onPick, drawKey }) {
+function FloorPlan({ rooms, hOf, sel, onPick, drawKey, guess }) {
   const box = useRef(null)
   const [W, setW] = useState(340)
   // 평면도 폭을 화면 폭에 맞춘다(휴대폰·PC 모두). ResizeObserver: 요소 크기가 바뀌면 알려 주는 브라우저 기능
@@ -386,14 +410,16 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey }) {
         const tiny = pw < 74 || ph < 50
         const t = r.t
         const k = kindOf(t)
+        const miss = isMiss(t, guess)
         return (
-          <button key={`${drawKey}-${t.id}`} className={`room ${k}${sel === t.id ? ' sel' : ''}${t.split ? ' split' : ''}`}
+          <button key={`${drawKey}-${t.id}`} className={`room ${k}${sel === t.id ? ' sel' : ''}${t.split ? ' split' : ''}${miss ? ' miss' : ''}`}
             style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%`, animationDelay: `${i * 45}ms` }}
             aria-label={`${t.text} · ${KIND_TEXT[k]} · ${fmtHours(hOf(t))}${t.changed ? ' · 개정됨' : ''}`}
             aria-pressed={sel === t.id} onClick={() => onPick(t.id)}>
             {!tiny && <span className="room-name">{(t.short || shortName(t.text))}</span>}
             <span className="room-h">{fmtHours(hOf(t))}{!tiny && KIND_SHORT[k] ? ` · ${KIND_SHORT[k]}` : ''}{!tiny && t.split ? ' · 판단 갈림' : ''}{!tiny && t.custom ? ' · 검증 전' : ''}</span>
             {t.changed && <span className="rev">△{t.rev}</span>}
+            {miss && <span className="miss-mark" aria-hidden="true">◇</span>}
           </button>
         )
       })}
@@ -401,19 +427,189 @@ function FloorPlan({ rooms, hOf, sel, onPick, drawKey }) {
   )
 }
 
-function Legend() {
+const isMiss = (t, guess) => !!guess && guess.phase === 'revealed' && guess.answers[t.id] && (guess.answers[t.id] === 'yes') !== isExposed(t)
+
+// 고용24가 본 이 직업의 모습(212D05·212D07, 직업 간 비교 0~100). 평면도가 직업마다 비슷해 보인다는 지적으로 추가
+function ProfileStrip({ job }) {
+  const p = job.profile || {}
+  if (!p.abil?.length && p.info == null) return null
+  const top = (n) => Math.max(1, 100 - n)
+  const list = (a) => (a || []).map((x) => `${x.name} ${x.v}`).join(' · ')
+  return (
+    <section className="profile" aria-label="고용24가 본 이 직업">
+      <h2>고용24가 본 {job.jobNm}</h2>
+      {p.info != null && (
+        <div className="bars">
+          <div className="bar-row">
+            <span>정보를 다루는 활동</span>
+            <span className="bar" aria-hidden="true"><i className="info" style={{ width: `${p.info}%` }} /></span>
+            <span className="bar-v">{p.info}<em> · 상위 {top(p.infoPct)}%</em></span>
+          </div>
+          <div className="bar-row">
+            <span>몸·현장·대면 활동</span>
+            <span className="bar" aria-hidden="true"><i className="phys" style={{ width: `${p.phys}%` }} /></span>
+            <span className="bar-v">{p.phys}<em> · 상위 {top(p.physPct)}%</em></span>
+          </div>
+        </div>
+      )}
+      {p.info != null && (
+        <p className="profile-say">{p.info >= p.phys + 15 ? '정보를 다루는 활동이 몸·대면 활동보다 훨씬 중요한 직업이에요.' : p.phys >= p.info + 15 ? '몸이나 현장, 대면으로 하는 활동이 정보 활동보다 더 중요한 직업이에요.' : '정보를 다루는 활동과 몸·대면 활동이 비슷하게 중요한 직업이에요.'}</p>
+      )}
+      <dl className="facts">
+        {p.abil?.length > 0 && (<><dt>가장 중요한 능력</dt><dd>{list(p.abil)}</dd></>)}
+        {p.knwl?.length > 0 && (<><dt>중요한 지식</dt><dd>{list(p.knwl)}</dd></>)}
+        {p.env?.length > 0 && (<><dt>일하는 환경</dt><dd>{list(p.env)}</dd></>)}
+      </dl>
+      <p className="fine">고용24 직업정보(직업 간 비교, 0~100). 활동 점수는 같은 방향으로 AI 노출 비율과 함께 움직였어요(492개 직업 중 461개, 순위상관 0.67).</p>
+    </section>
+  )
+}
+
+// 하루 순서: 직업사전의 과업 번호 순서대로 시간을 쌓아 하루 시간표처럼 본다(실제 업무 순서와 다를 수 있다)
+function DayFlow({ rooms, hOf, hours, sel, onPick, guess }) {
+  let t0 = 9 * 60
+  const total = rooms.reduce((a, t) => a + hOf(t), 0) || 1
+  const clock = (m) => {
+    const r = Math.round(m / 5) * 5
+    return `${String(Math.floor(r / 60) % 24).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`
+  }
+  return (
+    <div className="flow" role="group" aria-label="하루 순서. 과업 번호 순서대로 시간을 쌓았어요">
+      {rooms.map((t) => {
+        const k = kindOf(t)
+        const h = hOf(t)
+        const miss = isMiss(t, guess)
+        const start = t0
+        t0 += h * 60
+        return (
+          <div className="flow-row" key={t.id} style={{ minHeight: Math.max(52, (h / total) * 560) }}>
+            <span className="flow-time">{clock(start)}</span>
+            <button className={`room ${k}${sel === t.id ? ' sel' : ''}${miss ? ' miss' : ''}`} aria-pressed={sel === t.id} onClick={() => onPick(t.id)}
+              aria-label={`${t.text} · ${KIND_TEXT[k]} · ${fmtHours(h)}`}>
+              <span className="room-name">{t.short || shortName(t.text)}</span>
+              <span className="room-h">{fmtHours(h)}{KIND_SHORT[k] ? ` · ${KIND_SHORT[k]}` : ''}{t.split ? ' · 판단 갈림' : ''}</span>
+              {t.changed && <span className="rev">△{t.rev}</span>}
+              {miss && <span className="miss-mark" aria-hidden="true">◇</span>}
+            </button>
+          </div>
+        )
+      })}
+      <p className="fine flow-note">직업사전의 과업 번호 순서예요. 실제 하루 순서와 다를 수 있어요. 시작 시각은 9시로 놓고 {hours}시간을 쌓았어요.</p>
+    </div>
+  )
+}
+
+// 기능 B: 먼저 내 예상을 답하고 AI 판정을 공개한다
+function GuessList({ rooms, answers, onAnswer, onReveal, onCancel }) {
+  const n = Object.keys(answers).length
+  return (
+    <section className="guess">
+      <h2>먼저 내 생각을 골라 보세요</h2>
+      <p className="fine">같은 품질을 유지하면서 이 일의 시간을 절반 넘게 줄일 수 있을까요? 답하면 AI 판정과 비교해 보여 드려요.</p>
+      <ol>
+        {rooms.map((t) => (
+          <li key={t.id}>
+            <p>{t.short || shortName(t.text)}</p>
+            <div role="group" aria-label={`${t.short || shortName(t.text)} 예상`}>
+              <button className={`chip${answers[t.id] === 'yes' ? ' on' : ''}`} aria-pressed={answers[t.id] === 'yes'} onClick={() => onAnswer(t.id, 'yes')}>줄일 수 있어요</button>
+              <button className={`chip${answers[t.id] === 'no' ? ' on' : ''}`} aria-pressed={answers[t.id] === 'no'} onClick={() => onAnswer(t.id, 'no')}>어려워요</button>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="review-actions">
+        <button className="primary" disabled={n === 0} onClick={onReveal}>AI 판정 공개하기 ({n}/{rooms.length})</button>
+        <button className="linklike" onClick={onCancel}>그냥 결과 보기</button>
+      </div>
+    </section>
+  )
+}
+
+function GuessSummary({ rooms, answers, onRetry }) {
+  const answered = rooms.filter((t) => answers[t.id])
+  const same = answered.filter((t) => (answers[t.id] === 'yes') === isExposed(t)).length
+  const aiHigher = answered.filter((t) => isExposed(t) && answers[t.id] === 'no').length
+  const meHigher = answered.filter((t) => !isExposed(t) && answers[t.id] === 'yes').length
+  return (
+    <p className="guess-sum" role="status">
+      내 예상과 AI 판정이 같은 방 <b>{same}/{answered.length}</b>개예요.
+      {answered.length - same > 0 && ` 달랐던 ${answered.length - same}개는 ◇로 표시했어요(AI가 더 높게 본 방 ${aiHigher}개, 내가 더 높게 본 방 ${meHigher}개).`}
+      {' '}<button className="linklike" onClick={onRetry}>다시 예상해 보기</button>
+    </p>
+  )
+}
+
+// 기능 E: 90일 계획 초안(AI). 훈련과정은 화면에 보이는 목록에서만 고르게 한다
+function PlanBuilder({ job, freed, courses, plan }) {
+  const [st, setSt] = useState({ status: 'idle' })
+  const build = async () => {
+    setSt({ status: 'loading' })
+    const list = (courses || []).slice(0, 6).map((c) => ({ id: `${c.trprId}-${c.trprDegr}`, title: c.title, org: c.subTitle, start: c.traStartDate }))
+    try {
+      const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: job.jobNm, context: plan.ctxText || undefined, freedMin: Math.round(freed * 60), exposed: plan.exposed.slice(0, 12), human: plan.human.slice(0, 12),
+          courses: list, adjacent: (job.adjacent || []).map((a) => ({ name: a.jobNm, exposure: a.exposure })) }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.ok) return setSt({ status: 'error', error: d.error || '계획을 만들지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      setSt({ status: 'done', res: d, list })
+    } catch {
+      setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    }
+  }
+  const titleOf = (id) => (st.list || []).find((c) => c.id === id)?.title
+  const linkOf = (id) => (courses || []).find((c) => `${c.trprId}-${c.trprDegr}` === id)
+  return (
+    <div className="plan90">
+      <h4>90일 계획 초안</h4>
+      {st.status !== 'done' && (
+        <>
+          <p className="fine">비워지는 시간과 방 구성{plan.ctxText ? ', 적어 주신 내 상황' : ''}으로 AI가 3단계 계획 초안을 써요. 위 훈련과정 중에서만 골라요.</p>
+          <button className="secondary" onClick={build} disabled={st.status === 'loading'}>
+            {st.status === 'loading' ? <Waiting label="계획을 쓰는 중" /> : '90일 계획 만들기'}
+          </button>
+          {st.status === 'loading' && <p className="fine">보통 15~25초 걸려요.</p>}
+          {st.status === 'error' && <p className="alert" role="alert">{st.error}</p>}
+        </>
+      )}
+      {st.status === 'done' && (
+        <div className="plan90-body" aria-live="polite">
+          <p className="plan90-sum"><span className="tag ai">AI 작성</span> {st.res.summary}</p>
+          <ol>
+            {st.res.phases.map((ph) => (
+              <li key={ph.label}>
+                <p className="ph-head"><b>{ph.label}</b> {ph.goal}</p>
+                <ul>
+                  {ph.steps.map((s, i) => {
+                    const c = s.courseId && linkOf(s.courseId)
+                    return <li key={i}>{s.text}{c && <> · <a href={c.titleLink} target="_blank" rel="noopener noreferrer">{(titleOf(s.courseId) || '훈련과정').slice(0, 28)}</a></>}</li>
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ol>
+          {st.res.caution && <p className="fine">확인할 점: {st.res.caution}</p>}
+          <p className="fine">초안이에요. 사람이 검토하지 않았고, 직업의 미래를 예측하지 않아요. 저장되지 않으니 필요하면 화면을 캡처해 두세요.</p>
+          <button className="linklike" onClick={() => setSt({ status: 'idle' })}>다시 만들기</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Legend({ showGuess }) {
   return (
     <ul className="legend">
       <li><i className="sw major" />AI 중심: 방 전체에 빗금</li>
       <li><i className="sw assist" />AI 보조: 아래쪽만 빗금</li>
       <li><i className="sw human" />사람 몫</li>
       <li><span className="rev">△</span>내 상황·재심으로 바뀜</li>
+      {showGuess && <li><span className="miss-mark in">◇</span>내 예상과 달랐던 방</li>}
     </ul>
   )
 }
 
 // 방 하나의 자세한 내용: 근거, 시간 고치기, 즉시 재심(기능 C)
-function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
+function RoomDetail({ job, t, w, h, guessed, setW, review, onReview, onUndo, onClose }) {
   const [text, setText] = useState('')
   const [st, setSt] = useState({ status: 'idle' })
   const k = kindOf(t)
@@ -439,6 +635,7 @@ function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
         <button className="x" onClick={onClose}>닫기</button>
       </div>
       <p className="role-explain">{KIND_EXPLAIN[k]}</p>
+      {guessed && <p className="guess-note">내 예상: {guessed === 'yes' ? '절반 넘게 줄일 수 있어요' : '줄이기 어려워요'} · AI 판정: {isExposed(t) ? '줄일 수 있음' : '줄이기 어려움'}{(guessed === 'yes') === isExposed(t) ? ' (같아요)' : ' (달랐어요)'}</p>}
       <p className="detail-task">{t.text}</p>
       <p className="reason"><span className="tag ai">AI 작성</span> {cleanReason(t.reason)}</p>
       {t.changed && t.before && (
@@ -509,7 +706,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone }) {
         body: JSON.stringify({ job: job.jobNm, context, tasks: base.map((t) => ({ id: t.id, text: t.text, label: t.label })) }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok) return setCtx({ status: 'error', error: d.error || '다시 그리지 못했어요. 잠시 뒤 다시 해 주세요.' })
-      setCtx({ status: 'done', read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
+      setCtx({ status: 'done', text: context, read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
       onDone()
     } catch {
       setCtx({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
@@ -581,7 +778,7 @@ function CustomTask({ job, onAdd, count }) {
 }
 
 // 다음 행동: 기본값은 '남아서 적응'. 추천하지 않은 경로도 함께 보여 준다(화면 규칙)
-function NextSteps({ job, freed, exposedCount, onPickJob }) {
+function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, plan }) {
   return (
     <section className="next">
       <h2>비워지는 시간으로 할 수 있는 것</h2>
@@ -590,7 +787,8 @@ function NextSteps({ job, freed, exposedCount, onPickJob }) {
         <p>{exposedCount > 0
           ? `빗금 방에 AI 도구를 써 보고, 비워지는 약 ${fmtHours(freed)}을 흰 방(사람 몫) 쪽으로 옮기는 방향이에요.`
           : '지금 평면도는 대부분 흰 방이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
-        <Courses keyword={job.courseKeyword} ncs={job.ncs || []} />
+        <Courses keyword={job.courseKeyword} ncs={job.ncs || []} onLoaded={onCourses} />
+        <PlanBuilder job={job} freed={freed} courses={courses} plan={plan} />
       </article>
       <article className="path">
         <header><h3>인접 직업으로 이동</h3><span className="tag">추천하지 않음</span></header>
@@ -617,7 +815,7 @@ function NextSteps({ job, freed, exposedCount, onPickJob }) {
 }
 
 // 훈련과정은 서버 함수(/api/courses)를 거쳐 조회한다. 인증키는 서버에만 있고 브라우저로 내려오지 않는다.
-function Courses({ keyword, ncs }) {
+function Courses({ keyword, ncs, onLoaded }) {
   const [state, setState] = useState({ loading: true })
   // 고른 NCS 세분류가 있으면 그 코드로, 없으면 직업명 키워드로 조회한다. 버튼으로 세분류를 바꿔 볼 수 있다.
   const [sel, setSel] = useState(0)
@@ -629,7 +827,7 @@ function Courses({ keyword, ncs }) {
     setState({ loading: true })
     fetch(`/api/courses?${q}&size=4`)
       .then((r) => r.json())
-      .then((d) => alive && setState({ loading: false, ...d }))
+      .then((d) => { if (alive) { setState({ loading: false, ...d }); onLoaded?.(d.courses || []) } })
       .catch(() => alive && setState({ loading: false, ok: false, courses: [] }))
     return () => { alive = false }
   }, [q])
