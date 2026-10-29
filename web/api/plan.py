@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _ai import JsonHandler, Limiter, Reject, ask, clean, digest  # noqa: E402
 
-limiter = Limiter(per_hour=6, daily=200)
+limiter = Limiter(per_hour=10, daily=200)
 _cache: dict = {}
 KIND = {"major": "AI 중심", "assist": "AI 보조"}
 

@@ -19,7 +19,10 @@ const CHECK = { n: 100, agree: 78, human: 28, ai: 38 }
 const isTask = (t) => t.label !== '과업아님'
 const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 // AI 근거 문장에 가끔 섞이는 내부 라벨(E0/E1/E2)은 사용자에게 의미가 없어 풀어서 보여 준다
+// 'LLM'은 일반 사용자에게 낯선 말이라 '생성형 AI'로 바꿔 보인다(조사도 함께 맞춤: LLM이 → 생성형 AI가)
+const JOSA = { 이: '가', 은: '는', 을: '를', 과: '와', 가: '가', 는: '는', 를: '를', 와: '와' }
 const cleanReason = (s) => (s || '').replace(/\bE0\b/g, '사람 몫').replace(/\bE1\b/g, 'AI 단독').replace(/\bE2\b/g, 'AI+도구')
+  .replace(/LLM([이은을과가는를와])?/g, (_, j) => `생성형 AI${j ? JOSA[j] : ''}`)
 // 방 이름: 과업 문장의 첫 마디(쉼표·'하고' 앞)만. 전체 문장은 방을 누르면 보인다
 const shortName = (s) => {
   const t = (s || '').replace(/^\[[^\]]*\]\s*/, '').split(/[,，]|하고 |하며 |하여 /)[0].replace(/[.。]$/, '').trim()

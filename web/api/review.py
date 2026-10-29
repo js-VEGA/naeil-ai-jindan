@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _ai import RUBRIC, JsonHandler, Limiter, Reject, ask, clean, digest, norm_verdict  # noqa: E402
 
-limiter = Limiter(per_hour=15, daily=500)
+limiter = Limiter(per_hour=20, daily=500)
 _cache: dict = {}
 
 

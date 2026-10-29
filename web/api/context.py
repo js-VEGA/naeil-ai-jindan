@@ -2,7 +2,7 @@
 POST /api/context — 사용자가 적은 '내 상황'으로 한 직업의 과업들을 다시 판정한다 (기능 A, 1번 호출).
 
 요청: {"job": "직업명", "context": "내 상황 5~300자",
-       "tasks": [{"id": "K...-01", "text": "과업 문장", "label": "E0|E1|E2"}, ...]}   (최대 30개)
+       "tasks": [{"id": "K...-01", "text": "과업 문장", "label": "E0|E1|E2"}, ...]}   (최대 40개, 과업이 가장 많은 직업이 33개)
 응답: {"ok": true, "read": ["설명에서 읽은 것", ...],
        "items": [{"id", "label", "role", "reason", "notMine": bool, "changed": bool}, ...], "verified": false}
 왜 1번 호출인가: 과업마다 부르면 느리고 비싸다. 직업 단위로 묶어도 일치도가 같거나 나았다(eval/rescore82_jobbatch_report.md).
@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _ai import RUBRIC, JsonHandler, Limiter, Reject, ask, clean, digest, norm_verdict  # noqa: E402
 
-limiter = Limiter(per_hour=8, daily=300)
+limiter = Limiter(per_hour=12, daily=300)
 _cache: dict = {}
 
 
@@ -48,7 +48,7 @@ class handler(JsonHandler):
         job = clean(body.get("job"), 1, 60, "직업명")
         context = clean(body.get("context"), 5, 300, "내 상황")
         raw = body.get("tasks") or []
-        if not isinstance(raw, list) or not 1 <= len(raw) <= 30:
+        if not isinstance(raw, list) or not 1 <= len(raw) <= 40:
             raise Reject(400, "과업 목록이 올바르지 않아요.")
         tasks = []
         for t in raw:
