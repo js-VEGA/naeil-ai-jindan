@@ -51,6 +51,10 @@ def main():
     profiles = json.loads((PROC / "job_profiles.json").read_text("utf-8"))
     # 17_job_facts.py 의 '일의 조건'(212D04 임금·만족도·전망, 212D01 되는 길, 212D50 직업사전)
     facts = json.loads((PROC / "job_facts.json").read_text("utf-8"))
+    # 18_task_ncs_map.py 의 과업→NCS 능력단위(역량×노출 매트릭스용). 아직 없으면 비워 두고 화면이 과업 단위로 대신한다.
+    tn_f, nu_f = PROC / "task_ncs.json", PROC / "ncs_units.json"
+    task_ncs = json.loads(tn_f.read_text("utf-8")) if tn_f.exists() else {}
+    ncs_units = json.loads(nu_f.read_text("utf-8")) if nu_f.exists() else {}
     index, n_tasks, n_files = [], 0, 0
     for cd, ts in by_job.items():
         m = jobs_meta[cd]
@@ -62,15 +66,25 @@ def main():
             rows.append({"id": t["task_id"], "text": t["task"], "short": short.get(t["task_id"], ""), "label": s["label"], "role": s.get("role", ""),
                          "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
+            tn = task_ncs.get(t["task_id"])
+            if tn:
+                rows[-1]["unit"], rows[-1]["fit"] = tn["unit"], tn["fit"]
+        used = list(dict.fromkeys(r["unit"] for r in rows if r.get("unit")))
         job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]),
                "profile": profiles.get(cd, {}),
                "facts": facts.get(cd, {}),
+               # 인접 직업 비교 그래프용: 노출 비율과 중간 임금(212D04)을 함께 넣는다
                "adjacent": [{"jobCd": a["jobCd"], "jobNm": jobs_meta[a["jobCd"]]["jobNm"], "source": a["source"],
-                            "exposure": round(float(sc_job[a["jobCd"]]["exposure"]), 3)} for a in adj.get(cd, []) if a["jobCd"] in sc_job],
+                            "exposure": round(float(sc_job[a["jobCd"]]["exposure"]), 3),
+                            "sal": (facts.get(a["jobCd"], {}).get("sal") or {}).get("mid")} for a in adj.get(cd, []) if a["jobCd"] in sc_job],
+               "exposure": round(float(sc_job[cd]["exposure"]), 3) if cd in sc_job else None,
+               "units": [{"code": u, "name": ncs_units[u]["name"], "def": ncs_units[u]["def"][:140]} for u in used if u in ncs_units],
                "ncs": [{"code": c, "name": ncs_name.get(c, c)} for c in picks.get(cd, [])], "tasks": rows}
         (OUT / f"{cd}.json").write_text(json.dumps(job, ensure_ascii=False, separators=(",", ":")), "utf-8")
         valid = [r for r in rows if r["label"] != "과업아님"]
-        index.append({"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "n": len(valid)})
+        # e: 직업 단위 노출 과업 비율(일반 진단). '492개 직업 중 위치' 그래프에 쓴다
+        index.append({"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "n": len(valid),
+                      "e": round(float(sc_job[cd]["exposure"]), 3) if cd in sc_job else None})
         n_tasks += len(rows)
         n_files += 1
     index.sort(key=lambda j: (j["group"], j["jobNm"]))

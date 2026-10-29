@@ -99,6 +99,36 @@
    "callsError": 0,
    "seconds": 1159,
    "promptNote": "web/api/context.py build_prompt (서비스와 같은 프롬프트)"
+  },
+  {
+   "name": "task_ncs_map",
+   "at": "2026-10-29T11:32:46",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 371
+   },
+   "callsOk": 371,
+   "callsError": 1,
+   "seconds": 269,
+   "maxUnits": 40,
+   "promptNote": "pipeline/18_task_ncs_map.py build_prompt (과업 문장 + 능력단위 정의 앞 90자)"
+  },
+  {
+   "name": "task_ncs_map",
+   "at": "2026-10-29T11:33:27",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 1
+   },
+   "callsOk": 1,
+   "callsError": 0,
+   "seconds": 10,
+   "maxUnits": 40,
+   "promptNote": "pipeline/18_task_ncs_map.py build_prompt (과업 문장 + 능력단위 정의 앞 90자)"
   }
  ]
 }

@@ -47,6 +47,27 @@ const fmtHours = (h) => {
   return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`
 }
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// 숫자가 바뀌면 0.6초 동안 이전 값에서 새 값으로 굴러가듯 바뀐다(내 상황 반영 뒤 무엇이 바뀌었는지 눈에 띄게). 움직임 줄이기면 바로 바뀐다
+// requestAnimationFrame: 브라우저가 다음 화면을 그리기 직전에 함수를 불러 주는 기능(부드러운 애니메이션용)
+function useCountUp(v) {
+  const [shown, setShown] = useState(v)
+  const cur = useRef(v)
+  useEffect(() => {
+    if (reduceMotion() || cur.current === v) { cur.current = v; setShown(v); return undefined }
+    const a = cur.current
+    const t0 = performance.now()
+    let raf
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 600)
+      cur.current = a + (v - a) * (1 - (1 - k) ** 3)
+      setShown(cur.current)
+      if (k < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [v])
+  return shown
+}
 // 화면 전환 애니메이션: 브라우저가 지원하면(View Transitions) 부드럽게 바꾸고, 아니면 그냥 바꾼다
 const withTransition = (fn) => {
   if (!document.startViewTransition || reduceMotion()) return fn()
@@ -122,14 +143,18 @@ export default function App() {
       <main id="main" className="wrap">
         {error && <p className="alert" role="alert">{error}</p>}
         {!job && <Home jobs={data?.jobs} meta={data?.meta} onPick={chooseJob} busy={loadingJob} />}
-        {job && <Plan key={job.jobCd} job={job} meta={data?.meta} onBack={goHome} onPickJob={chooseJob} />}
+        {job && <Plan key={job.jobCd} job={job} meta={data?.meta} allJobs={data?.jobs} onBack={goHome} onPickJob={chooseJob} />}
       </main>
+      {/* 꼬리말: 공공 누리집 관례대로 출처·고지·저작권만 짧게(음슴체). 서비스 설명은 첫 화면에 둔다 */}
       <footer className="foot">
         <div className="wrap">
           <p className="foot-name">내 일 AI 진단</p>
-          <p>{SOURCE}</p>
-          <p>과업 판정은 생성형 AI(LLM)가 했어요. 직업의 미래를 예측하지 않고, 과업마다 AI로 시간을 줄일 수 있는지를 보여 줘요.</p>
-          <p>고용24 OpenAPI를 활용한 해커톤 출품 서비스이며, 고용24·한국고용정보원의 공식 서비스가 아니에요.</p>
+          <ul className="foot-list">
+            <li>{SOURCE}</li>
+            <li>과업 판정·근거·계획 초안은 생성형 AI가 작성함. 직업의 미래를 예측하지 않음.</li>
+            <li>고용24 OpenAPI 활용 해커톤 출품작이며, 고용24·한국고용정보원의 공식 서비스가 아님.</li>
+          </ul>
+          <p className="foot-copy">© 2026 내 일 AI 진단. All rights reserved.</p>
         </div>
       </footer>
     </div>
@@ -234,10 +259,14 @@ const TABS = [['result', '진단 결과'], ['me', '내 상황'], ['info', '직�
 
 // 탭 4개로 한 화면에 하나의 일만 보인다. 탭 안의 내용은 처음 열 때 한 번 만들고 그 뒤엔 숨기기만 해서,
 // 적던 글이나 만든 계획이 탭을 옮겨도 남는다.
-function Plan({ job, meta, onBack, onPickJob }) {
+function Plan({ job, meta, allJobs, onBack, onPickJob }) {
   const base = useMemo(() => job.tasks.filter(isTask), [job])
   const notTasks = job.tasks.filter((t) => !isTask(t))
   const [tab, setTab] = useState('result')
+  // 지금 보고 있는 탭(기다리는 동안 다른 탭으로 옮겼는지 알려고 ref 로도 둔다. ref 는 값이 바뀌어도 화면을 다시 그리지 않는 상자다)
+  const tabNow = useRef('result')
+  const [toast, setToast] = useState(null) // { text, action } 화면 아래에 잠깐 뜨는 알림
+  const [nextFocus, setNextFocus] = useState(null) // 매트릭스에서 고른 능력단위 → 훈련과정 조회에 쓸 NCS 세분류
   const [visited, setVisited] = useState({ result: true })
   const [weights, setWeights] = useState({}) // 과업 id → 0~3 (기본 2)
   const [custom, setCustom] = useState([]) // 직접 더한 과업(서버에 저장하지 않음)
@@ -268,8 +297,15 @@ function Plan({ job, meta, onBack, onPickJob }) {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [sel])
 
+  useEffect(() => {
+    if (!toast) return undefined
+    const id = setTimeout(() => setToast(null), 8000)
+    return () => clearTimeout(id)
+  }, [toast])
+
   const go = (t) => {
     setTab(t)
+    tabNow.current = t
     setVisited((v) => ({ ...v, [t]: true }))
     // 탭 줄이 화면 위에 붙어 있으면 그 자리로, 아니면 그대로 둔다(제목을 다시 보지 않아도 되게)
     const top = tabsRef.current ? tabsRef.current.getBoundingClientRect().top + window.scrollY : 0
@@ -370,33 +406,28 @@ function Plan({ job, meta, onBack, onPickJob }) {
                     review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
                     onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
                     onClose={close} />
-                : <p className="side-empty">과업을 고르면 판정 근거와 다시 판단받기가 여기에 나와요.</p>}
+                : (
+                  // 넓은 화면에서 과업을 고르기 전에는 오른쪽 칸을 비워 두지 않고 '492개 직업 중 위치'를 보여 준다
+                  <div className="side-empty">
+                    <Position jobs={allJobs} job={job} compact />
+                    <p className="side-hint">과업을 고르면 판정 근거와 다시 판단받기가 여기에 나와요.</p>
+                  </div>
+                )}
             </div>
           </aside>
         </div>
       </div>
 
       {visited.me && (
-        <div className="panel" role="tabpanel" id="panel-me" aria-labelledby="tab-me" hidden={tab !== 'me'}>
-          <ContextBox job={job} base={[...base, ...custom]} ctx={ctx} setCtx={setCtx} onDone={() => { setView('mine'); go('result') }} />
-          {changedCount > 0 && (
-            <section className="block">
-              <h2>바뀐 과업 <span className="count">{changedCount}</span></h2>
-              <ul className="list">
-                {tasks.filter((t) => t.changed).map((t) => (
-                  <li key={t.id}>
-                    <button className="list-btn" onClick={() => { setSel(t.id); go('result') }}>
-                      <span>
-                        <span className="list-title">{nameOf(t)}</span>
-                        <span className="list-meta">{t.notMine ? '내 일 아님으로 뺐어요' : `${KIND[kindOf(t.before)].name} → ${KIND[kindOf(t)].name}`}, {t.source === 'review' ? '다시 판단' : '내 상황'}</span>
-                      </span>
-                      {Icon.chevron}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+        <div className="panel two-col" role="tabpanel" id="panel-me" aria-labelledby="tab-me" hidden={tab !== 'me'}>
+          <div className="col-main">
+          <ContextBox job={job} base={[...base, ...custom]} ctx={ctx} setCtx={setCtx} tips={waitTips(job)} onPeek={() => go('info')}
+            onDone={(n) => {
+              setView('mine')
+              // 기다리는 동안 다른 탭으로 옮겼으면 억지로 끌고 오지 않고 알림만 띄운다
+              if (tabNow.current === 'me') go('result')
+              else setToast({ text: `내 상황을 반영했어요. 바뀐 과업 ${n}개`, action: () => go('result') })
+            }} />
           <details className="fold">
             <summary>하루 시간 맞추기 <span className="opt">선택</span></summary>
             <p className="desc">과업마다 쓰는 시간이 다르면 골라 주세요. 줄일 수 있는 시간 계산이 바뀌어요. 고르지 않으면 모든 과업을 같은 시간으로 봐요.</p>
@@ -417,38 +448,98 @@ function Plan({ job, meta, onBack, onPickJob }) {
             </ul>
           </details>
           <CustomTask job={job} count={custom.length} onAdd={(t) => setCustom([...custom, t])} />
+          </div>
+          <aside className="col-side">
+            {changedCount > 0
+              ? (
+                <section className="card side-card">
+                  <h2 className="side-title">바뀐 과업 <span className="count">{changedCount}</span></h2>
+                  <ul className="list">
+                    {tasks.filter((t) => t.changed).map((t) => (
+                      <li key={t.id}>
+                        <button className="list-btn" onClick={() => { setSel(t.id); go('result') }}>
+                          <span>
+                            <span className="list-title">{nameOf(t)}</span>
+                            <span className="list-meta">{t.notMine ? '내 일 아님으로 뺐어요' : `${KIND[kindOf(t.before)].name} → ${KIND[kindOf(t)].name}`}, {t.source === 'review' ? '다시 판단' : '내 상황'}</span>
+                          </span>
+                          {Icon.chevron}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )
+              : (
+                <section className="card side-card">
+                  <h2 className="side-title">이렇게 적으면 잘 맞아요</h2>
+                  <ul className="tips">
+                    <li><strong>일하는 곳</strong><span>업종과 규모. 예: 직원 6명 세무회계 사무소</span></li>
+                    <li><strong>쓰는 도구</strong><span>전산화 정도. 예: 증빙은 아직 종이로 받아요</span></li>
+                    <li><strong>맡지 않는 일</strong><span>예: 세금 신고는 세무사에게 맡겨요</span></li>
+                  </ul>
+                  <p className="fine">회사명·실명·연락처는 쓰지 마세요. 적은 내용은 AI 판정에만 쓰고 저장하지 않아요.</p>
+                </section>
+              )}
+          </aside>
         </div>
       )}
 
       {visited.info && (
-        <div className="panel" role="tabpanel" id="panel-info" aria-labelledby="tab-info" hidden={tab !== 'info'}>
-          <Facts job={job} />
-          <ProfileStrip job={job} />
-          <section className="block">
-            <h2>이 진단을 얼마나 믿을 수 있을까요</h2>
-            <div className="card trust">
+        // 넓은 화면: 왼쪽(전망·되는 길·직업 모습), 오른쪽(숫자 카드: 임금·492개 중 위치·믿을 만한가). 휴대폰은 숫자 카드가 먼저 보인다
+        <div className="panel two-col info" role="tabpanel" id="panel-info" aria-labelledby="tab-info" hidden={tab !== 'info'}>
+          <aside className="col-side">
+            <Wage job={job} />
+            <Position jobs={allJobs} job={job} />
+            <section className="card trust">
+              <h2 className="side-title">이 진단을 얼마나 믿을 수 있을까요</h2>
               <p className="trust-big"><strong>{CHECK.agree}%</strong> 사람 판정과 같았어요</p>
               <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교했어요. AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%). 그래서 줄일 수 있는 시간은 낙관적인 쪽일 수 있어요.</p>
               <p className="fine">판정 {meta?.scorer || '생성형 AI'}</p>
-            </div>
-          </section>
-          {notTasks.length > 0 && (
-            <details className="fold">
-              <summary>과업이 아닌 문장 {notTasks.length}개는 진단에서 뺐어요</summary>
-              <ul>{notTasks.map((t) => <li key={t.id}>{t.text}</li>)}</ul>
-            </details>
-          )}
+            </section>
+          </aside>
+          <div className="col-main">
+            <Facts job={job} />
+            <ProfileStrip job={job} />
+            {notTasks.length > 0 && (
+              <details className="fold">
+                <summary>과업이 아닌 문장 {notTasks.length}개는 진단에서 뺐어요</summary>
+                <ul>{notTasks.map((t) => <li key={t.id}>{t.text}</li>)}</ul>
+              </details>
+            )}
+          </div>
         </div>
       )}
 
       {visited.next && (
         <div className="panel" role="tabpanel" id="panel-next" aria-labelledby="tab-next" hidden={tab !== 'next'}>
           <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} onCourses={setCourses} courses={courses}
+            tasks={inPlan} hOf={hOf} focus={nextFocus} setFocus={setNextFocus}
             plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', exposed: exposed.map((t) => ({ name: nameOf(t), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map(nameOf) }} />
+        </div>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <span>{toast.text}</span>
+          {toast.action && <button className="toast-btn" onClick={() => { toast.action(); setToast(null) }}>결과 보기</button>}
+          <button className="icon-btn sm" aria-label="알림 닫기" onClick={() => setToast(null)}>{Icon.close}</button>
         </div>
       )}
     </section>
   )
+}
+
+// 기다리는 동안 번갈아 보여 줄 이 직업의 사실(모두 고용24 직업정보 값이거나 이 서비스의 계산 방식). 지어낸 문장을 넣지 않는다
+function waitTips(job) {
+  const f = job.facts || {}
+  const p = job.profile || {}
+  const out = [{ label: '판정 기준', text: '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가? 이 질문 하나로 과업마다 판정해요.' }]
+  if (f.sal) out.push({ label: '고용24 직업정보', text: `${job.jobNm}의 중간 임금은 연 ${f.sal.mid.toLocaleString('ko-KR')}만원이에요(${f.sal.year}년 조사).` })
+  if (f.outlook) out.push({ label: '고용24 직업정보', text: f.outlook })
+  if (p.infoPct != null) out.push({ label: '고용24 직업정보', text: `${job.jobNm}은 정보를 다루는 활동의 중요도가 직업 중 상위 ${Math.max(1, 100 - p.infoPct)}%예요.` })
+  out.push({ label: '계산 방식', text: 'AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 세요(추정).' })
+  if (f.certs?.length) out.push({ label: '고용24 직업정보', text: `관련 자격: ${f.certs.slice(0, 3).join(', ')}` })
+  out.push({ label: '개인정보', text: '적어 주신 내 상황은 판정에만 쓰고 서버에 저장하지 않아요.' })
+  return out
 }
 
 // 요약: 줄일 수 있는 시간 한 줄과, '지금'과 'AI 활용 시' 하루 시간 막대 두 개
@@ -459,6 +550,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
   const asst = sum('assist')
   const hum = sum('human')
   const pct = (h) => `${hours ? (h / hours) * 100 : 0}%`
+  const shown = useCountUp(freed)
   if (!inPlan.length) return <div className="card summary"><p className="sum-big">남은 과업이 없어요. ‘내 상황’ 탭에서 과업 시간을 다시 골라 주세요.</p></div>
   return (
     <section className="card summary" aria-labelledby="sum-h">
@@ -468,7 +560,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
           {DAY_HOURS.map((h) => <button key={h} className={h === hours ? 'on' : ''} aria-pressed={h === hours} onClick={() => setHours(h)}>{h}시간</button>)}
         </div>
       </div>
-      <p className="sum-big"><strong>약 {fmtHours(freed)}</strong> 줄일 수 있어요</p>
+      <p className="sum-big"><strong>약 {fmtHours(shown)}</strong> 줄일 수 있어요</p>
       <p className="sum-sub">하루 {hours}시간 중 AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
         {!touched && <> 과업마다 시간이 같다고 보고 계산했어요. <button className="link inline" onClick={onTune}>시간 맞추기</button></>}</p>
       <div className="bars">
@@ -556,20 +648,73 @@ function TaskList({ tasks, off, hOf, sel, onPick, guess, filter, setFilter, draw
 const isMiss = (t, guess) => !!guess && guess.phase === 'revealed' && guess.answers[t.id] && (guess.answers[t.id] === 'yes') !== isExposed(t)
 
 // 일의 조건: 임금·만족도·전망(212D04), 되는 길·관련 학과·자격(212D01), 직업사전(212D50). 전망은 고용24 문장 그대로만 보인다
+const won = (n) => `${n.toLocaleString('ko-KR')}만원`
+
+// 임금 카드: 중간값을 크게, 아래 25%~위 25% 범위를 막대 위 구간으로 보인다(212D04)
+function Wage({ job }) {
+  const s = job.facts?.sal
+  if (!s) return null
+  const max = Math.max(s.high * 1.15, 1)
+  const at = (v) => `${(v / max) * 100}%`
+  return (
+    <section className="card wage">
+      <h2 className="side-title">중간 임금(연)</h2>
+      <p className="wage-big">{won(s.mid)}</p>
+      <div className="range" role="img" aria-label={`아래 25% ${won(s.low)}, 중간 ${won(s.mid)}, 위 25% ${won(s.high)}`}>
+        <span className="range-band" style={{ left: at(s.low), width: `calc(${at(s.high)} - ${at(s.low)})` }} />
+        <span className="range-mid" style={{ left: at(s.mid) }} />
+      </div>
+      <div className="range-labels" aria-hidden="true">
+        <span style={{ left: at(s.low) }}>{won(s.low)}</span>
+        <span style={{ left: at(s.high) }}>{won(s.high)}</span>
+      </div>
+      <p className="fine">가운데 50%가 받는 범위(아래 25%~위 25%). {s.year}년 고용24 조사.{job.facts.satis != null ? ` 직업 만족도 ${job.facts.satis}점.` : ''}</p>
+    </section>
+  )
+}
+
+// 492개 직업 중 이 직업의 위치: 'AI로 줄일 수 있는 과업 비율'(일반 진단)의 분포를 10% 구간 막대로 그리고, 이 직업이 든 구간을 강조한다
+function Position({ jobs, job, compact }) {
+  const list = (jobs || []).filter((j) => j.e != null)
+  const me = job.exposure
+  if (!list.length || me == null) return null
+  const bins = Array.from({ length: 10 }, () => 0)
+  const binOf = (e) => Math.min(9, Math.floor(e * 10))
+  list.forEach((j) => { bins[binOf(j.e)] += 1 })
+  const mine = binOf(me)
+  const peak = Math.max(...bins)
+  const higher = list.filter((j) => j.e > me).length
+  const top = Math.max(1, Math.round(((higher + 1) / list.length) * 100))
+  const W = 300
+  const H = compact ? 96 : 120
+  const bw = W / 10
+  return (
+    <section className={`card position${compact ? ' compact' : ''}`} aria-labelledby={`pos-h${compact ? '-c' : ''}`}>
+      <h2 id={`pos-h${compact ? '-c' : ''}`} className="side-title">{list.length}개 직업 중 위치</h2>
+      <p className="pos-big"><strong>{Math.round(me * 100)}%</strong> AI로 줄일 수 있는 과업 비율</p>
+      <p className="pos-sub">{list.length}개 직업 중 높은 쪽 {top}%{me < 0.5 ? ', 사람 몫 과업이 더 많은 직업이에요' : ''}</p>
+      <svg className="hist" viewBox={`0 0 ${W} ${H + 20}`} role="img"
+        aria-label={`${list.length}개 직업의 분포. ${job.jobNm}은 ${mine * 10}~${mine * 10 + 10}% 구간이고, 이 구간에 ${bins[mine]}개 직업이 있어요.`}>
+        {bins.map((n, i) => {
+          const h = peak ? Math.max(2, (n / peak) * H) : 0
+          return <rect key={i} x={i * bw + 2} y={H - h} width={bw - 4} height={h} rx="3" className={i === mine ? 'on' : ''} />
+        })}
+        <line x1="0" x2={W} y1={H + 0.5} y2={H + 0.5} className="axis" />
+        <text x="0" y={H + 16} className="tick">0%</text>
+        <text x={W / 2} y={H + 16} className="tick" textAnchor="middle">50%</text>
+        <text x={W} y={H + 16} className="tick" textAnchor="end">100%</text>
+      </svg>
+      <p className="fine">일반 진단 기준이에요. 높다고 일자리가 사라진다는 뜻이 아니라, AI를 활용해 바뀌는 일이 많다는 뜻이에요.</p>
+    </section>
+  )
+}
+
 function Facts({ job }) {
   const f = job.facts || {}
-  const won = (n) => `${n.toLocaleString('ko-KR')}만원`
-  if (!f.sal && !f.outlook && !f.way) return null
+  if (!f.outlook && !f.way && !f.majors?.length) return null
   return (
     <section className="block" aria-labelledby="facts-h">
       <h2 id="facts-h">일의 조건</h2>
-      {f.sal && (
-        <div className="card wage">
-          <p className="wage-label">중간 임금(연)</p>
-          <p className="wage-big">{won(f.sal.mid)}</p>
-          <p className="fine">아래 25% {won(f.sal.low)}, 위 25% {won(f.sal.high)}. {f.sal.year}년 고용24 조사.{f.satis != null ? ` 직업 만족도 ${f.satis}점.` : ''}</p>
-        </div>
-      )}
       {f.outlook && (
         <div className="quote">
           <p>{f.outlook}</p>
@@ -688,13 +833,14 @@ function PlanBuilder({ job, freed, courses, plan }) {
   return (
     <section className="block">
       <h3>90일 계획 초안</h3>
-      {st.status !== 'done' && (
+      {st.status === 'loading' && (
+        <WaitScreen title="AI가 90일 계획 초안을 쓰고 있어요" hint="보통 15~25초"
+          items={[...plan.exposed.map((x) => x.name), ...(courses || []).slice(0, 3).map((c) => c.title)]} tips={waitTips(job)} />
+      )}
+      {(st.status === 'idle' || st.status === 'error') && (
         <div className="card">
           <p className="desc">줄어드는 시간과 과업 구성{plan.ctxText ? ', 적어 주신 내 상황' : ''}으로 AI가 3단계 계획 초안을 써요. 위 훈련과정 중에서만 골라요.</p>
-          <button className="btn secondary" onClick={build} disabled={st.status === 'loading'} aria-busy={st.status === 'loading'}>
-            {st.status === 'loading' ? <Waiting label="계획을 쓰는 중" /> : '90일 계획 만들기'}
-          </button>
-          {st.status === 'loading' && <p className="fine">보통 15~25초 걸려요.</p>}
+          <button className="btn secondary" onClick={build}>90일 계획 만들기</button>
           {st.status === 'error' && <p className="alert" role="alert">{st.error}</p>}
         </div>
       )}
@@ -817,8 +963,49 @@ function Waiting({ label }) {
   return <span className="waiting"><i aria-hidden="true" />{label}, {s}초</span>
 }
 
+// 10~25초 걸리는 AI 작업용 기다림 화면. 버튼 속 작은 회전 표시만 있으면 금방 '멈췄나?' 싶어진다.
+// 그래서 (1) 로고와 같은 막대가 움직이고 (2) AI가 보고 있는 과업 이름이 차례로 밝아지며 (3) 이 직업의 사실이 5초마다 바뀐다.
+// 진행률(%)은 지어내지 않는다: 과업 강조는 '살펴보는 대상'을 보여 줄 뿐 끝난 순서가 아니고, 시간은 실제 경과 초만 보인다.
+function WaitScreen({ title, hint, items = [], tips = [], quote, action }) {
+  const [s, setS] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => setS((x) => x + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const shownItems = items.slice(0, 8)
+  const period = Math.max(2.4, shownItems.length * 0.45)
+  const ti = tips.length ? Math.floor(s / 5) % tips.length : -1
+  return (
+    <div className="wait card">
+      <div className="wait-head">
+        <div className="wait-art" aria-hidden="true"><i /><i /><i /></div>
+        <div>
+          <p className="wait-title" role="status">{title}</p>
+          <p className="wait-time" aria-hidden="true">{s}초 지남 · {hint}</p>
+        </div>
+      </div>
+      {quote && <p className="wait-quote"><span>내가 적은 상황</span>{quote}</p>}
+      {shownItems.length > 0 && (
+        <ul className="wait-items" aria-hidden="true">
+          {shownItems.map((x, i) => (
+            <li key={i} style={{ animationDuration: `${period}s`, animationDelay: `${(i * period) / shownItems.length}s` }}>{x}</li>
+          ))}
+          {items.length > shownItems.length && <li className="more">외 {items.length - shownItems.length}개</li>}
+        </ul>
+      )}
+      {ti >= 0 && (
+        <div className="wait-tip" key={ti}>
+          <span className="wait-tip-label">기다리는 동안 · {tips[ti].label}</span>
+          <p>{tips[ti].text}</p>
+        </div>
+      )}
+      {action && <div className="wait-action">{action}<span className="fine">다른 탭을 봐도 진단은 계속돼요.</span></div>}
+    </div>
+  )
+}
+
 // 내 상황 맞춤(이 서비스의 차별점): 한두 문장으로 과업 전체를 AI가 한 번에 다시 판정한다
-function ContextBox({ job, base, ctx, setCtx, onDone }) {
+function ContextBox({ job, base, ctx, setCtx, onDone, tips, onPeek }) {
   const [text, setText] = useState('')
   const add = (s) => setText((x) => (x ? `${x.trim()} ${s}` : s))
   const run = async () => {
@@ -831,7 +1018,12 @@ function ContextBox({ job, base, ctx, setCtx, onDone }) {
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok || !Array.isArray(d.items)) return setCtx({ status: 'error', error: d.error || '다시 진단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setCtx({ status: 'done', text: context, read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
-      onDone()
+      // 바뀐 과업 수(알림 문구용). Plan 의 '변경' 표시와 같은 기준이다
+      const n = d.items.filter((i) => {
+        const t = base.find((x) => x.id === i.id)
+        return t && (i.notMine || i.label !== t.label || kindOf({ ...t, label: i.label, role: i.role }) !== kindOf(t))
+      }).length
+      onDone(n)
     } catch {
       setCtx({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
     }
@@ -840,7 +1032,12 @@ function ContextBox({ job, base, ctx, setCtx, onDone }) {
     <section className="block" aria-labelledby="ctx-h">
       <h2 id="ctx-h">내 상황으로 다시 진단해요</h2>
       <p className="desc">같은 {job.jobNm}이라도 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요.</p>
-      <div className="card">
+      {ctx.status === 'loading' && (
+        <WaitScreen title={`과업 ${base.length}개를 내 상황에 맞춰 다시 보고 있어요`} hint="보통 10~20초" items={base.map(nameOf)} tips={tips}
+          quote={text.trim()}
+          action={<button className="btn ghost sm" onClick={onPeek}>기다리는 동안 직업 정보 보기</button>} />
+      )}
+      <div className="card" hidden={ctx.status === 'loading'}>
         <label htmlFor="ctx" className="label">어떤 곳에서 어떻게 일하세요?</label>
         <textarea id="ctx" rows="4" maxLength={300} value={text} onChange={(e) => setText(e.target.value)}
           placeholder="예: 직원 40명 제조회사 경리팀이에요. 전표와 월말 결산은 제가 하고, 세금 신고는 세무사에게 맡겨요." />
@@ -850,10 +1047,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone }) {
           <button className="chip sm" onClick={() => add('주로 쓰는 프로그램은 ')}>+ 쓰는 프로그램</button>
           <button className="chip sm" onClick={() => add('맡지 않는 일은 ')}>+ 맡지 않는 일</button>
         </div>
-        <button className="btn primary block-btn" onClick={run} disabled={ctx.status === 'loading'} aria-busy={ctx.status === 'loading'}>
-          {ctx.status === 'loading' ? <Waiting label={`과업 ${base.length}개를 다시 보는 중`} /> : '내 상황으로 다시 진단하기'}
-        </button>
-        {ctx.status === 'loading' && <p className="fine">보통 10~20초 걸려요. 과업 전체를 한 번에 다시 봐요.</p>}
+        <button className="btn primary block-btn" onClick={run} disabled={ctx.status === 'loading'}>내 상황으로 다시 진단하기</button>
         {ctx.status === 'error' && <p className="alert" role="alert">{ctx.error}</p>}
         {ctx.status === 'done' && ctx.read.length > 0 && (
           <div className="read"><span className="fine">AI가 읽은 내용 <span className="tag ai">AI 작성</span></span><div className="chips">{ctx.read.map((r) => <span key={r} className="chip static">{r}</span>)}</div></div>
@@ -902,16 +1096,21 @@ function CustomTask({ job, onAdd, count }) {
   )
 }
 
-// 다음 단계: 경로 3개를 카드로 보이고, 누르면 그 경로만 한 화면으로 열린다.
-// 기본값은 '남아서 적응'이고 추천하지 않은 경로도 함께 보여 준다(화면 규칙). 한 번 연 경로는 숨기기만 해서 만든 계획이 남는다.
-function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, plan }) {
+// 다음 단계: (1) 능력단위로 나눠 보기(역량×노출 매트릭스, 기획안 기능 ⑥) → (2) 경로 3개.
+// 경로 카드를 누르면 그 경로만 한 화면으로 열린다. 기본값은 '남아서 적응'이고 추천하지 않은 경로도 함께 보여 준다(화면 규칙).
+// 한 번 연 경로는 숨기기만 해서 만든 계획이 남는다.
+function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, plan, tasks, hOf, focus, setFocus }) {
   const [act, setAct] = useState(null) // null | stay | move | shift
   const [opened, setOpened] = useState({})
-  const open = (k) => { setAct(k); setOpened((o) => ({ ...o, [k]: true })) }
+  const open = (k) => {
+    setAct(k)
+    setOpened((o) => ({ ...o, [k]: true }))
+    window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.tabs-wrap')?.offsetTop || 0), behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }
   const adj = job.adjacent || []
   const sub = (title, rec, children, k) => (
     <div className="sub" hidden={act !== k}>
-      <button className="back-btn" onClick={() => setAct(null)}>{Icon.back}경로 목록</button>
+      <button className="back-btn" onClick={() => setAct(null)}>{Icon.back}다음 단계 처음으로</button>
       <h2>{title} {rec ? <span className="badge major">기본 추천</span> : <span className="badge line">추천하지 않음</span>}</h2>
       {opened[k] && children}
     </div>
@@ -919,61 +1118,64 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
   return (
     <>
       <div className="paths" hidden={act !== null}>
-        <h2>줄어드는 시간으로 무엇을 할까요</h2>
-        <p className="desc">세 가지 경로 중 기본 추천은 ‘남아서 적응’이에요. 다른 경로도 함께 보여 드려요.</p>
-        <ul className="path-list">
-          <li>
-            <button className="path-card main" onClick={() => open('stay')}>
-              <span className="badge major">기본 추천</span>
-              <span className="pc-title">남아서 적응</span>
-              <span className="pc-line">{exposedCount > 0 ? `줄어드는 약 ${fmtHours(freed)}을 사람 중심 일로 옮겨요` : '하던 일을 이어 가며 AI 도구를 조금 더해요'}</span>
-              <span className="pc-more">훈련과정과 90일 계획 {Icon.chevron}</span>
-            </button>
-          </li>
-          <li>
-            <button className="path-card" onClick={() => open('move')}>
-              <span className="badge line">추천하지 않음</span>
-              <span className="pc-title">인접 직업으로 이동</span>
-              <span className="pc-line">{adj.map((a) => a.jobNm).join(', ') || '비슷한 직업'}</span>
-              <span className="pc-more">직업 {adj.length}개 진단 {Icon.chevron}</span>
-            </button>
-          </li>
-          <li>
-            <button className="path-card" onClick={() => open('shift')}>
-              <span className="badge line">추천하지 않음</span>
-              <span className="pc-title">새 분야로 전환</span>
-              <span className="pc-line">관심사에서 시작해 다른 분야를 찾아요</span>
-              <span className="pc-more">고용24 잡케어 안내 {Icon.chevron}</span>
-            </button>
-          </li>
-        </ul>
+        <CompetencyMatrix job={job} tasks={tasks} hOf={hOf}
+          onTrain={(u) => { setFocus(u); open('stay') }} onMove={() => open('move')} />
+        <section className="block">
+          <h2>줄어드는 시간으로 무엇을 할까요</h2>
+          <p className="desc">세 가지 경로 중 기본 추천은 ‘남아서 적응’이에요. 다른 경로도 함께 보여 드려요. 고르는 건 본인이에요.</p>
+          <ul className="path-list">
+            <li>
+              <button className="path-card main" onClick={() => open('stay')}>
+                <span className="badge major">기본 추천</span>
+                <span className="pc-title">남아서 적응</span>
+                <span className="pc-line">{exposedCount > 0 ? `줄어드는 약 ${fmtHours(freed)}을 사람 중심 일로 옮겨요` : '하던 일을 이어 가며 AI 도구를 조금 더해요'}</span>
+                <span className="pc-more">훈련과정과 90일 계획 {Icon.chevron}</span>
+              </button>
+            </li>
+            <li>
+              <button className="path-card" onClick={() => open('move')}>
+                <span className="badge line">추천하지 않음</span>
+                <span className="pc-title">인접 직업으로 이동</span>
+                <span className="pc-line">{adj.map((a) => a.jobNm).join(', ') || '비슷한 직업'}</span>
+                <span className="pc-more">직업 {adj.length}개 비교 {Icon.chevron}</span>
+              </button>
+            </li>
+            <li>
+              <button className="path-card" onClick={() => open('shift')}>
+                <span className="badge line">추천하지 않음</span>
+                <span className="pc-title">새 분야로 전환</span>
+                <span className="pc-line">관심사에서 시작해 다른 분야를 찾아요</span>
+                <span className="pc-more">고용24 잡케어 안내 {Icon.chevron}</span>
+              </button>
+            </li>
+          </ul>
+        </section>
       </div>
 
       {sub('남아서 적응', true, (
         <>
           <p className="desc">{exposedCount > 0 ? `AI 중심·보조 과업에 AI 도구를 써 보고, 줄어드는 약 ${fmtHours(freed)}을 사람 중심 과업 쪽으로 옮기는 방향이에요.` : '지금 진단은 대부분 사람 중심 과업이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
-          <Courses keyword={job.courseKeyword} ncs={job.ncs || []} onLoaded={onCourses} />
+          {focus && (
+            <p className="focus-note">능력단위 <strong>{focus.name}</strong>에 맞는 과정을 먼저 보여 드려요. <button className="link inline" onClick={() => setFocus(null)}>직업 전체로 보기</button></p>
+          )}
+          <Courses keyword={job.courseKeyword} ncs={job.ncs || []} prefer={focus?.code8} onLoaded={onCourses} />
           <PlanBuilder job={job} freed={freed} courses={courses} plan={plan} />
         </>
       ), 'stay')}
 
       {sub('인접 직업으로 이동', false, (
         <>
-          <p className="desc">고용24 직업정보의 관련 직업과 능력·지식·업무환경 유사도로 골랐어요. AI로 줄일 수 있는 과업 비율이 낮다고 더 좋은 직업이라는 뜻은 아니에요.</p>
-          <ul className="list">
-            {adj.map((a) => (
-              <li key={a.jobCd}>
-                <button className="list-btn" onClick={() => onPickJob({ jobCd: a.jobCd })}>
-                  <span>
-                    <span className="list-title">{a.jobNm}</span>
-                    <span className="meter-bar sm" aria-hidden="true"><i style={{ width: `${Math.round(a.exposure * 100)}%` }} /></span>
-                    <span className="list-meta">AI로 줄일 수 있는 과업 {Math.round(a.exposure * 100)}%, {a.source === 'official' ? '고용24 관련 직업' : '능력 유사'}</span>
-                  </span>
-                  {Icon.chevron}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <p className="desc">고용24 직업정보의 관련 직업과 능력·지식·업무환경이 비슷한 직업 중에서, AI로 줄일 수 있는 과업 비율이 더 낮은 직업을 먼저 고른 {adj.length}개예요. 비율이 낮다고 더 좋은 직업이라는 뜻은 아니에요.</p>
+          <AdjCompare job={job} onPickJob={onPickJob} />
+          <section className="block">
+            <h3>이어서 해 볼 일</h3>
+            <ol className="todo">
+              <li><strong>과업 비교</strong><span>위 직업을 눌러 같은 방식으로 과업별 진단을 봐요. 지금 하는 일과 겹치는 과업이 많을수록 옮기기 쉬워요.</span></li>
+              <li><strong>채용정보 확인</strong><span>고용24 › 채용정보에서 직업명으로 검색해 실제 모집 조건을 봐요.</span></li>
+              <li><strong>경력 설계</strong><span>고용24 › 취업준비 › 잡케어에서 내 경력으로 직업 추천과 필요한 훈련을 받아 봐요(로그인 필요).</span></li>
+            </ol>
+            <a className="btn secondary" href="https://www.work24.go.kr/" target="_blank" rel="noopener noreferrer">고용24 열기 {Icon.out}</a>
+          </section>
         </>
       ), 'move')}
 
@@ -987,14 +1189,150 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
   )
 }
 
+// 역량 × AI 노출 매트릭스(기획안 기능 ⑥). 노출 축: 능력단위에 이어진 과업의 시간 중 AI로 줄일 수 있는 일의 비중(내 상황·시간 반영).
+// 역량 축: 잡케어 능력단위 자가진단 결과(우수·보통·미흡)를 사용자가 직접 고른다. 잡케어 연동은 탑재 단계 과제라 MVP는 직접 선택이다.
+// 과업–능력단위 연결이 모두 '느슨함(low)'이면 '연결 약함'을 붙인다. 칸에는 넣되(빼면 매트릭스가 거의 비는 직업이 많았다, 회계사무원 6개 중 4개)
+// 참고로만 보라고 알린다(기획안: 연결 신뢰도가 낮으면 표시).
+const LEVELS = [['good', '우수'], ['mid', '보통'], ['low', '미흡']]
+const QUAD = {
+  keep: { name: '강점 유지', act: '사람 몫이 큰 강점이에요. 심화 훈련으로 더 키워요.' },
+  adapt: { name: '적응', act: '잘하는 일이에요. AI 도구를 더하면 시간이 줄어요.' },
+  base: { name: '기반 보강', act: '사람 몫으로 남는 일이에요. 능력단위 훈련으로 기반을 다져요.' },
+  check: { name: '우선 점검', act: 'AI로 바뀌는 일인데 기반이 약해요. 적응 훈련과 인접 직업을 함께 봐요.' },
+}
+function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
+  const [rate, setRate] = useState({})
+  const units = job.units || []
+  const byUnit = units.length > 0
+  const groups = byUnit
+    ? units.map((u) => ({ key: u.code, name: u.name, def: u.def, code8: u.code.slice(0, 8), ts: tasks.filter((t) => t.unit === u.code) }))
+    : tasks.map((t) => ({ key: t.id, name: nameOf(t), ts: [t] }))
+  const items = groups.filter((g) => g.ts.length).map((g) => {
+    const h = g.ts.reduce((a, t) => a + hOf(t), 0)
+    const ex = g.ts.filter(isExposed).reduce((a, t) => a + hOf(t), 0)
+    return { ...g, share: h ? ex / h : 0, weak: byUnit && g.ts.every((t) => t.fit === 'low') }
+  }).sort((a, b) => b.share - a.share)
+  const loose = byUnit ? tasks.filter((t) => !units.some((u) => u.code === t.unit)) : []
+  const quadOf = (it) => {
+    const r = rate[it.key]
+    if (!r) return null
+    const strong = r !== 'low'
+    return it.share >= 0.5 ? (strong ? 'adapt' : 'check') : (strong ? 'keep' : 'base')
+  }
+  const rated = items.filter((it) => rate[it.key]).length
+  const cell = (k) => {
+    const list = items.filter((it) => quadOf(it) === k)
+    return (
+      <div className={`q-cell q-${k}${list.length ? ' has' : ''}`}>
+        <p className="q-name">{QUAD[k].name} {list.length > 0 && <span className="q-n">{list.length}</span>}</p>
+        <p className="q-act">{QUAD[k].act}</p>
+        {list.length > 0 && (
+          <div className="q-items">
+            {list.map((it) => (byUnit && k !== 'keep'
+              ? <button key={it.key} className="chip sm" onClick={() => onTrain({ code8: it.code8, name: it.name })}>{it.name} 과정 보기</button>
+              : <span key={it.key} className="chip sm static">{it.name}</span>))}
+          </div>
+        )}
+        {k === 'check' && list.length > 0 && <button className="link" onClick={onMove}>인접 직업도 비교하기</button>}
+      </div>
+    )
+  }
+  if (!items.length) return null
+  return (
+    <section className="block matrix" aria-labelledby="mx-h">
+      <h2 id="mx-h">{byUnit ? 'NCS 능력단위로 나눠 보기' : '과업별로 내 역량 점검하기'}</h2>
+      <p className="desc">
+        {byUnit
+          ? <>AI가 과업 문장과 NCS 능력단위 정의를 비교해 과업 {tasks.length - loose.length}개를 능력단위 {items.length}개에 이었어요 <span className="tag ai">AI 작성</span> 막대는 그 능력단위에 쓰는 시간 중 AI로 줄일 수 있는 일의 비중이에요.</>
+          : '이 직업은 NCS 능력단위 연결을 찾지 못해 과업 단위로 보여 드려요. 막대는 AI로 줄일 수 있는 일인지를 보여 줘요.'}
+      </p>
+      <ul className="unit-list">
+        {items.map((it, i) => (
+          <li key={it.key} className="unit-row" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
+            <div className="unit-info">
+              <p className="unit-name">{it.name} {it.weak && <span className="badge line">연결 약함</span>}</p>
+              {byUnit && <p className="unit-tasks">{it.ts.map(nameOf).join(' · ')}</p>}
+              <div className="unit-meter">
+                <span className="meter-bar" aria-hidden="true"><i style={{ width: `${Math.round(it.share * 100)}%` }} /></span>
+                <span className="unit-pct">{Math.round(it.share * 100)}%</span>
+              </div>
+            </div>
+            <div className="seg sm unit-seg" role="group" aria-label={`${it.name} 내 역량`}>
+              {LEVELS.map(([v, l]) => (
+                <button key={v} className={rate[it.key] === v ? 'on' : ''} aria-pressed={rate[it.key] === v}
+                  onClick={() => setRate((r) => ({ ...r, [it.key]: r[it.key] === v ? undefined : v }))}>{l}</button>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {items.some((it) => it.weak) && <p className="fine">연결 약함: AI가 과업과 능력단위의 관련이 느슨하다고 본 경우예요. 참고로만 봐 주세요.</p>}
+      {loose.length > 0 && <p className="fine">능력단위와 잇지 못한 과업 {loose.length}개({loose.slice(0, 3).map(nameOf).join(', ')}{loose.length > 3 ? ' 등' : ''})는 매트릭스에서 뺐어요.</p>}
+
+      <h3 className="q-title">역량 × AI 노출</h3>
+      <p className="fine">잡케어 능력단위 자가진단 결과가 있으면 같은 결과를, 없으면 내 생각대로 골라 주세요. 우수·보통은 ‘갖춤’, 미흡은 ‘보강 필요’로 봐요. 고른 내용은 저장하지 않아요.</p>
+      <div className="quad" aria-live="polite">
+        <span className="q-corner" aria-hidden="true" />
+        <span className="q-col">AI로 줄일 수 있는 비중<br /><b>50% 미만</b></span>
+        <span className="q-col">AI로 줄일 수 있는 비중<br /><b>50% 이상</b></span>
+        <span className="q-row">역량<br /><b>갖춤</b></span>
+        {cell('keep')}
+        {cell('adapt')}
+        <span className="q-row">역량<br /><b>보강 필요</b></span>
+        {cell('base')}
+        {cell('check')}
+      </div>
+      <p className="fine q-left">{rated === 0 ? '위에서 역량을 고르면 해당 칸에 놓여요.' : `${items.length}개 중 ${rated}개를 골랐어요.`}</p>
+    </section>
+  )
+}
+
+// 인접 직업 비교: 한 줄에 한 직업. 가운데 점이 'AI로 줄일 수 있는 과업 비율', 세로 점선은 지금 직업 위치, 오른쪽은 중간 임금(212D04)
+function AdjCompare({ job, onPickJob }) {
+  const me = job.exposure
+  const rows = [{ jobCd: job.jobCd, jobNm: job.jobNm, exposure: me, sal: job.facts?.sal?.mid, me: true }, ...(job.adjacent || [])]
+  const pc = (v) => `${Math.round((v || 0) * 100)}%`
+  return (
+    <div className="cmp">
+      <div className="cmp-head" aria-hidden="true"><span>직업</span><span>AI로 줄일 수 있는 과업 비율</span><span>중간 임금(연)</span></div>
+      <ul>
+        {rows.map((r) => {
+          const body = (
+            <>
+              <span className="cmp-name">{r.jobNm}{r.me && <span className="badge line">지금 직업</span>}</span>
+              <span className="cmp-track" role="img" aria-label={`AI로 줄일 수 있는 과업 비율 ${pc(r.exposure)}`}>
+                {me != null && <i className="cmp-ref" style={{ left: pc(me) }} />}
+                <i className={`cmp-dot${r.me ? ' me' : ''}`} style={{ left: pc(r.exposure) }} />
+              </span>
+              <span className="cmp-v">{pc(r.exposure)}</span>
+              <span className="cmp-sal">{r.sal ? won(r.sal) : '자료 없음'}</span>
+            </>
+          )
+          return (
+            <li key={r.jobCd} className={r.me ? 'me' : ''}>
+              {r.me ? <div className="cmp-row">{body}</div>
+                : <button className="cmp-row" onClick={() => onPickJob({ jobCd: r.jobCd })} aria-label={`${r.jobNm} 진단 보기`}>{body}{Icon.chevron}</button>}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="fine">직업 단위 일반 진단 기준. 임금은 고용24 직업정보 조사값이에요. 직업을 누르면 그 직업의 과업별 진단으로 가요.</p>
+    </div>
+  )
+}
+
 // 훈련과정은 서버 함수(/api/courses)를 거쳐 조회한다. 인증키는 서버에만 있고 브라우저로 내려오지 않는다.
-function Courses({ keyword, ncs, onLoaded }) {
+// 종류: 내일배움카드(310L01, 내가 신청) / 사업주훈련(311L01, 회사가 지원하는 재직자 과정)
+function Courses({ keyword, ncs, prefer, onLoaded }) {
   const [state, setState] = useState({ loading: true })
+  const [kind, setKind] = useState('card')
   // 고른 NCS 세분류가 있으면 그 코드로, 없으면 직업명 키워드로 조회한다. 버튼으로 세분류를 바꿔 볼 수 있다.
-  const [sel, setSel] = useState(0)
-  useEffect(() => { setSel(0) }, [keyword])
+  // 매트릭스에서 능력단위를 골라 왔으면(prefer) 그 능력단위의 세분류를 먼저 고른다.
+  const pick = () => Math.max(0, prefer ? ncs.findIndex((n) => n.code === prefer) : 0)
+  const [sel, setSel] = useState(pick) // 처음 값도 prefer 로 정해 같은 조회를 두 번 하지 않게 한다
+  useEffect(() => { setSel(pick()) }, [keyword, prefer])
   const cur = ncs[sel]
-  const q = cur ? `ncs=${cur.code}` : `keyword=${encodeURIComponent(keyword)}`
+  const q = `kind=${kind}&${cur ? `ncs=${cur.code}` : `keyword=${encodeURIComponent(keyword)}`}`
   useEffect(() => {
     let alive = true
     setState({ loading: true })
@@ -1007,8 +1345,15 @@ function Courses({ keyword, ncs, onLoaded }) {
   const list = state.courses || []
   return (
     <section className="block">
-      <h3>국민내일배움카드 훈련과정</h3>
-      <p className="fine">{cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`}, 90일 안에 개강하는 과정</p>
+      <div className="courses-head">
+        <h3>훈련과정</h3>
+        <div className="seg sm" role="group" aria-label="훈련 종류">
+          {[['card', '내일배움카드'], ['employer', '사업주훈련']].map(([k, l]) => (
+            <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      <p className="fine">{kind === 'card' ? '내가 신청하는 국민내일배움카드 과정' : '회사가 지원하는 재직자 사업주훈련 과정'}, {cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`}, 90일 안에 개강</p>
       {ncs.length > 1 && (
         <div className="chips" role="group" aria-label="훈련 분야">
           {ncs.map((n, i) => <button key={n.code} className={`chip sm${i === sel ? ' on' : ''}`} aria-pressed={i === sel} onClick={() => setSel(i)}>{n.name}</button>)}
