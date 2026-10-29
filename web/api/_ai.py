@@ -40,7 +40,9 @@ def clean(s, lo, hi, what):
         raise Reject(400, f"{what}은(는) {lo}자 이상 {hi}자 이하로 적어 주세요.")
     if PII.search(s):
         raise Reject(400, "전화번호·이메일·주민등록번호처럼 보이는 내용은 지우고 다시 보내 주세요.")
-    return s.replace("<<<", "").replace(">>>", "")
+    while "<<<" in s or ">>>" in s:  # 지워서 새로 생기는 경계 표시까지 없앤다(예: '>><<<>')
+        s = s.replace("<<<", "").replace(">>>", "")
+    return s
 
 
 def digest(*parts) -> str:
@@ -50,11 +52,14 @@ def digest(*parts) -> str:
 class Limiter:
     def __init__(self, per_hour: int, daily: int):
         self.per_hour, self.daily = per_hour, daily
-        self.hits = defaultdict(deque)
+        self.hits = defaultdict(deque)  # IP별 호출 시각(이 서버 인스턴스 안에서만 센다)
         self.day = {"d": "", "n": 0}
 
     def check(self, ip: str):
         now = time.time()
+        if len(self.hits) > 2000:  # 오래 켜져 있는 인스턴스에서 키가 끝없이 쌓이지 않게 낡은 것을 지운다
+            for k in [k for k, v in self.hits.items() if not v or now - v[-1] > 3600]:
+                del self.hits[k]
         q = self.hits[ip]
         while q and now - q[0] > 3600:
             q.popleft()
@@ -70,17 +75,22 @@ class Limiter:
 
 
 def ask(prompt: str, timeout: int = 40) -> dict:
-    """엔노이아에 1번 묻고 JSON 객체를 돌려준다. 실패하면 1번 더 시도한다."""
+    """엔노이아에 1번 묻고 JSON 객체를 돌려준다. 빨리 실패하면 1번 더 시도하되, 전체 시간이 timeout 을 넘지 않게 한다
+    (Vercel 함수 제한시간을 넘기면 플랫폼이 HTML 오류를 줘서 화면이 안내 문구를 못 받는다)."""
     key = os.environ.get("ENNOIA_API_KEY", "").strip()
     if not key:
         raise Reject(503, "실시간 AI 판정을 지금은 쓸 수 없어요.")
     data = json.dumps({"multiAgentId": AGENT_ID, "multiAgentVersion": VERSION,
                        "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}]}]}).encode("utf-8")
+    t0 = time.monotonic()
     for attempt in range(2):
+        left = timeout - (time.monotonic() - t0)
+        if left < 8:
+            break
         try:
             req = Request(URL, data=data, method="POST", headers={"project": PROJECT, "apiKey": key,
                           "Content-Type": "application/json; charset=utf-8", "Accept": "application/json"})
-            with urlopen(req, timeout=timeout) as r:
+            with urlopen(req, timeout=left) as r:
                 resp = json.loads(r.read().decode("utf-8", errors="replace"))
             content = resp["choices"][0]["message"]["content"]
             text = "".join(c.get("text", "") for c in content if c.get("type") == "text") if isinstance(content, list) else str(content)
@@ -118,12 +128,19 @@ class JsonHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            n = int(self.headers.get("Content-Length", "0"))
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                n = -1
+            if n < 2:
+                raise Reject(400, "요청 형식이 올바르지 않아요.")
             if n > self.MAX_BODY:
                 raise Reject(400, "요청이 너무 커요.")
             try:
                 body = json.loads(self.rfile.read(n).decode("utf-8"))
             except ValueError:
+                raise Reject(400, "요청 형식이 올바르지 않아요.")
+            if not isinstance(body, dict):
                 raise Reject(400, "요청 형식이 올바르지 않아요.")
             ip = (self.headers.get("x-forwarded-for", "") or self.client_address[0]).split(",")[0].strip()
             out = self.run(body, ip)
@@ -132,6 +149,9 @@ class JsonHandler(BaseHTTPRequestHandler):
         except Reject as e:
             print(f"[{self.NAME}] reject", e.status)
             self._send(e.status, {"ok": False, "error": e.msg})
+        except (TypeError, ValueError, AttributeError, KeyError) as e:  # 요청 안의 값이 예상과 다른 모양일 때(예: 숫자 자리에 글자)
+            print(f"[{self.NAME}] bad input", type(e).__name__)
+            self._send(400, {"ok": False, "error": "요청 형식이 올바르지 않아요."})
         except Exception as e:
             print(f"[{self.NAME}] error", type(e).__name__)
             self._send(500, {"ok": False, "error": "일시적인 오류예요. 잠시 뒤 다시 해 주세요."})

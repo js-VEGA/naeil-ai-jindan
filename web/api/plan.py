@@ -52,6 +52,15 @@ JSON 한 개로만 답한다(설명·코드 울타리 없이):
   "caution": "이 계획의 한계나 확인할 점 한 문장"}}"""
 
 
+def _share(v):
+    """노출 비율을 0~1 숫자로 맞춘다. 글자·NaN·무한대는 0으로 본다."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return min(max(f, 0.0), 1.0) if f == f else 0.0
+
+
 class handler(JsonHandler):
     NAME = "plan"
     MAX_BODY = 12000
@@ -70,7 +79,7 @@ class handler(JsonHandler):
         for c in (body.get("courses") or [])[:8]:
             if isinstance(c, dict) and c.get("id"):
                 courses.append({"id": str(c["id"])[:40], "title": str(c.get("title", ""))[:80], "org": str(c.get("org", ""))[:30], "start": str(c.get("start", ""))[:10]})
-        adjacent = [{"name": clean(a.get("name"), 1, 40, "직업"), "exposure": float(a.get("exposure", 0))} for a in (body.get("adjacent") or [])[:3] if isinstance(a, dict)]
+        adjacent = [{"name": clean(a.get("name"), 1, 40, "직업"), "exposure": _share(a.get("exposure"))} for a in (body.get("adjacent") or [])[:3] if isinstance(a, dict)]
         key = digest(job, context, str(freed), *[e["name"] for e in exposed], *human, *[c["id"] for c in courses])
         if key in _cache:
             return _cache[key]
@@ -80,12 +89,16 @@ class handler(JsonHandler):
         ids = {c["id"] for c in courses}
         phases = []
         for ph in (d.get("phases") or [])[:3]:
+            if not isinstance(ph, dict):
+                continue  # 모델 답의 모양이 틀린 칸은 건너뛴다
             steps = []
             for st in (ph.get("steps") or [])[:3]:
+                if not isinstance(st, dict):
+                    continue
                 text = str(st.get("text", "")).strip()[:80]
                 if text:
                     cid = st.get("courseId")
-                    steps.append({"text": text, "courseId": cid if cid in ids else None})
+                    steps.append({"text": text, "courseId": cid if isinstance(cid, str) and cid in ids else None})
             if steps:
                 phases.append({"label": str(ph.get("label", ""))[:12], "goal": str(ph.get("goal", "")).strip()[:80], "steps": steps})
         if not phases:

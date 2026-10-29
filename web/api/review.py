@@ -44,7 +44,7 @@ class handler(JsonHandler):
         label = body.get("label") if body.get("label") in ("E0", "E1", "E2") else "E0"
         reason = clean(body.get("reason") or "-", 1, 300, "근거")
         objection = clean(body.get("objection"), 5, 300, "이의 내용")
-        key = digest(job, task, label, objection)
+        key = digest(job, task, label, str(body.get("role") or ""), reason, objection)  # role·reason 도 키에 넣는다(바뀜 판정이 role 에 달려 있다)
         if key in _cache:
             return _cache[key]
         limiter.check(ip)

@@ -43,6 +43,7 @@ JSON 한 개로만 답한다(설명·코드 울타리 없이):
 
 class handler(JsonHandler):
     NAME = "context"
+    MAX_BODY = 16000  # 과업 40개 × 한글(글자당 3바이트)까지 받는다
 
     def run(self, body, ip):
         job = clean(body.get("job"), 1, 60, "직업명")

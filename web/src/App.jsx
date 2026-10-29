@@ -65,14 +65,17 @@ export default function App() {
   }, [job])
 
   // 고른 직업의 과업·판정 파일만 따로 불러온다(전 직업을 한 번에 받으면 느리다)
+  // 요청 번호: 직업을 빠르게 바꾸거나 첫 화면으로 돌아갔을 때, 늦게 도착한 이전 응답이 지금 화면을 덮어쓰지 않게 한다
+  const reqRef = useRef(0)
   const loadJob = (jobCd) => {
+    const id = ++reqRef.current
     setLoadingJob(true)
     setError('')
     fetch(`/data/jobs/${jobCd}.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
-      .then(setJob)
-      .catch(() => setError('직업 정보를 불러오지 못했어요. 잠시 뒤 다시 골라 주세요.'))
-      .finally(() => setLoadingJob(false))
+      .then((j) => { if (id === reqRef.current) setJob(j) })
+      .catch(() => { if (id === reqRef.current) setError('직업 정보를 불러오지 못했어요. 잠시 뒤 다시 골라 주세요.') })
+      .finally(() => { if (id === reqRef.current) setLoadingJob(false) })
   }
   // 주소 끝(#/K000007487)에 직업 코드를 둔다. 휴대폰 '뒤로' 버튼이 사이트를 떠나지 않고 첫 화면으로 돌아오고,
   // 같은 직업 평면도를 주소로 다시 열 수 있다. 코드만 들어가고 사용자가 적은 내용은 주소에 넣지 않는다.
@@ -80,14 +83,14 @@ export default function App() {
     const sync = () => {
       const m = window.location.hash.match(/^#\/(K\d{9})$/)
       if (m) loadJob(m[1])
-      else setJob(null)
+      else { reqRef.current++; setLoadingJob(false); setJob(null) }
     }
     sync()
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   const chooseJob = (summary) => { window.location.hash = `/${summary.jobCd}` }
-  const goHome = () => { if (window.location.hash) window.location.hash = ''; setJob(null) }
+  const goHome = () => { reqRef.current++; if (window.location.hash) window.location.hash = ''; setLoadingJob(false); setJob(null) }
 
   return (
     <div className={`page${job ? ' wide' : ''}`}>
@@ -238,7 +241,10 @@ function Plan({ job, meta, onBack, onPickJob }) {
       const c = mine ? ctx.items[t.id] : null
       const r = reviews[t.id]
       let out = { ...t, notMine: false, changed: false, source: 'general' }
-      if (c) out = { ...out, label: c.label, role: c.role, reason: c.reason, notMine: c.notMine, changed: c.changed || c.notMine, source: 'context', before: t }
+      if (c) {
+        const next = { ...out, label: c.label, role: c.role, notMine: c.notMine }
+        out = { ...next, reason: c.reason, changed: c.notMine || c.label !== t.label || kindOf(next) !== kindOf(out), source: 'context', before: t }
+      }
       if (r) out = { ...out, label: r.label, role: r.role, reason: r.reason, changed: true, source: 'review', before: out.before || t }
       if (out.changed) out.rev = ++rev
       return out
@@ -983,7 +989,7 @@ function Courses({ keyword, ncs, onLoaded }) {
     fetch(`/api/courses?${q}&size=4`)
       .then((r) => r.json())
       .then((d) => { if (alive) { setState({ loading: false, ...d }); onLoaded?.(d.courses || []) } })
-      .catch(() => alive && setState({ loading: false, ok: false, courses: [] }))
+      .catch(() => { if (alive) { setState({ loading: false, ok: false, courses: [] }); onLoaded?.([]) } })
     return () => { alive = false }
   }, [q])
   const list = state.courses || []

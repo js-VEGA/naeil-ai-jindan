@@ -138,12 +138,19 @@ class handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            n = int(self.headers.get("Content-Length", "0"))
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                n = -1
+            if n < 2:
+                raise Reject(400, "요청 형식이 올바르지 않습니다.")
             if n > 2000:
                 raise Reject(400, "요청이 너무 큽니다.")
             try:
                 body = json.loads(self.rfile.read(n).decode("utf-8"))
             except ValueError:
+                raise Reject(400, "요청 형식이 올바르지 않습니다.")
+            if not isinstance(body, dict):
                 raise Reject(400, "요청 형식이 올바르지 않습니다.")
             job, task = check_input(body)
             ip = (self.headers.get("x-forwarded-for", "") or self.client_address[0]).split(",")[0].strip()
