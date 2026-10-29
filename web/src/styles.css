@@ -384,3 +384,4 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .job-head > div { flex: 1 1 180px; min-width: 0; }
 .job-head h1 { overflow-wrap: anywhere; }
 .link.inline { min-height: 0; font-size: inherit; }
+@media (max-width: 420px) { .tabs { gap: 0; } .tabs button { padding: 0 8px; } }

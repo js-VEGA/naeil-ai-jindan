@@ -1,4 +1,4 @@
-// 화면 흐름: 첫 화면(직업 찾기 + AI 사용 안내) → 직업 진단(진단 결과, 내 상황 맞춤, 직업 정보, 다음 단계)
+// 화면 흐름: 첫 화면(직업 찾기 + AI 사용 안내) → 직업 진단(진단 결과, 내 상황, 직업 정보, 다음 단계)
 // 디자인 규칙은 docs/DESIGN.md. 대한민국 정부 디자인 시스템(KRDS)의 색·서체·부품 규격을 따라 고용24 같은 공공 누리집에 바로 붙일 수 있게 했다.
 // 차별점은 하나: 과업 단위 진단을 '내 상황' 한두 문장으로 AI가 즉시 다시 판단한다(근거·재심·이의 신청 포함).
 // React 개념 메모
@@ -15,6 +15,9 @@ const QUICK = ['회계사무원', '사회복지사', '간호사', '경리사무�
 // 시간 비중: 많이 3, 보통 2, 적게 1, 안 해요 0(시간 계산에서 빠진다)
 const WEIGHTS = [[3, '많이'], [2, '보통'], [1, '적게'], [0, '안 해요']]
 const DAY_HOURS = [6, 8, 10]
+// 줄어드는 시간 비율(추정): AI 중심은 판정 기준(절반 이상 단축)의 하한인 1/2, AI 보조는 사람이 주도해서 더 적게 1/4로 센다.
+// 같은 '노출'이라도 내 상황에 따라 AI 중심 → AI 보조로 바뀌면 숫자에 드러나야 한다(라이브 시험에서 발견, 2026-10-29).
+const CUT = { major: 1 / 2, assist: 1 / 4, human: 0, away: 0 }
 // 새 표본 100과업 검증(eval/new100_report.md): 사람과 AI의 노출 판정 비교. 화면에 숨기지 않는다.
 const CHECK = { n: 100, agree: 78, human: 28, ai: 38 }
 
@@ -227,7 +230,7 @@ function Home({ jobs, meta, onPick, busy }) {
 }
 
 // ───────────────────────── 직업 진단 화면 ─────────────────────────
-const TABS = [['result', '진단 결과'], ['me', '내 상황 맞춤'], ['info', '직업 정보'], ['next', '다음 단계']]
+const TABS = [['result', '진단 결과'], ['me', '내 상황'], ['info', '직업 정보'], ['next', '다음 단계']]
 
 // 탭 4개로 한 화면에 하나의 일만 보인다. 탭 안의 내용은 처음 열 때 한 번 만들고 그 뒤엔 숨기기만 해서,
 // 적던 글이나 만든 계획이 탭을 옮겨도 남는다.
@@ -296,7 +299,7 @@ function Plan({ job, meta, onBack, onPickJob }) {
   const wSum = inPlan.reduce((a, t) => a + wOf(t.id), 0)
   const hOf = (t) => (wSum && wOf(t.id) > 0 && !t.notMine ? (hours * wOf(t.id)) / wSum : 0)
   const exposed = inPlan.filter(isExposed)
-  const freed = exposed.reduce((a, t) => a + hOf(t) / 2, 0) // 판정 기준이 '절반 이상 단축'이라 절반만 센다
+  const freed = inPlan.reduce((a, t) => a + hOf(t) * CUT[kindOf(t)], 0)
   const selected = tasks.find((t) => t.id === sel)
   const changedCount = tasks.filter((t) => t.changed).length
 
@@ -456,7 +459,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
   const asst = sum('assist')
   const hum = sum('human')
   const pct = (h) => `${hours ? (h / hours) * 100 : 0}%`
-  if (!inPlan.length) return <div className="card summary"><p className="sum-big">남은 과업이 없어요. ‘내 상황 맞춤’ 탭에서 과업 시간을 다시 골라 주세요.</p></div>
+  if (!inPlan.length) return <div className="card summary"><p className="sum-big">남은 과업이 없어요. ‘내 상황’ 탭에서 과업 시간을 다시 골라 주세요.</p></div>
   return (
     <section className="card summary" aria-labelledby="sum-h">
       <div className="sum-top">
@@ -466,7 +469,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
         </div>
       </div>
       <p className="sum-big"><strong>약 {fmtHours(freed)}</strong> 줄일 수 있어요</p>
-      <p className="sum-sub">하루 {hours}시간 중 AI로 시간을 절반 넘게 줄일 수 있는 과업 {cnt('major') + cnt('assist')}개의 시간을 절반만 셌어요.
+      <p className="sum-sub">하루 {hours}시간 중 AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
         {!touched && <> 과업마다 시간이 같다고 보고 계산했어요. <button className="link inline" onClick={onTune}>시간 맞추기</button></>}</p>
       <div className="bars">
         <div className="bar-row">
@@ -477,8 +480,8 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
         </div>
         <div className="bar-row">
           <span className="bar-name">AI 활용 시</span>
-          <div className="bar" role="img" aria-label={`AI 활용 시: AI 중심 ${fmtHours(maj / 2)}, AI 보조 ${fmtHours(asst / 2)}, 사람 중심 ${fmtHours(hum)}, 줄어드는 시간 ${fmtHours(freed)}`}>
-            <i className="b-major" style={{ width: pct(maj / 2) }} /><i className="b-assist" style={{ width: pct(asst / 2) }} /><i className="b-human" style={{ width: pct(hum) }} /><i className="b-free" style={{ width: pct(freed) }} />
+          <div className="bar" role="img" aria-label={`AI 활용 시: AI 중심 ${fmtHours(maj * (1 - CUT.major))}, AI 보조 ${fmtHours(asst * (1 - CUT.assist))}, 사람 중심 ${fmtHours(hum)}, 줄어드는 시간 ${fmtHours(freed)}`}>
+            <i className="b-major" style={{ width: pct(maj * (1 - CUT.major)) }} /><i className="b-assist" style={{ width: pct(asst * (1 - CUT.assist)) }} /><i className="b-human" style={{ width: pct(hum) }} /><i className="b-free" style={{ width: pct(freed) }} />
           </div>
         </div>
       </div>
