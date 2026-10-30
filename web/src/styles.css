@@ -25,6 +25,10 @@ button:disabled { cursor: default; }
 a { color: var(--p-600); }
 :where(a, button, input, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--g-0); box-shadow: 0 0 0 4px var(--p-500); border-radius: var(--r-md); }
 h1, h2, h3 { text-wrap: balance; letter-spacing: -.02em; }
+/* 줄바꿈 다듬기: 문단 끝에 한 낱말만 남는 줄(예: '본인이에요.')을 막고(pretty), 짧은 제목·카드 제목은 줄 길이를 고르게(balance) 한다.
+   지원하지 않는 브라우저는 지금처럼 보통 줄바꿈을 한다 */
+p, li, dd, .task-why, .pc-line, .list-meta { text-wrap: pretty; }
+.callout-title, .next-cta-t, .pc-title, .task-name, .wait-title, .notice-title, .q-name, .quote > p:first-child, .unit-name { text-wrap: balance; }
 .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 @media (min-width: 768px) { .wrap { padding: 0 24px; } }
 
@@ -206,6 +210,8 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .notice-ic { color: var(--p-600); flex: none; margin-top: 1px; }
 .notice-title { font-weight: 700; color: var(--g-900); font-size: 1rem; }
 .notice p + p { margin-top: 6px; }
+/* 태블릿 세로(600~899px): 진단 단계 4개를 2×2 로 놓아 한 줄짜리 긴 카드가 늘어서지 않게 */
+@media (min-width: 600px) and (max-width: 899px) { .how ol { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 900px) {
   .home { padding-top: 56px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; grid-template-areas: 'hero search' 'how search' 'notice notice'; align-items: start; }
   .hero { grid-area: hero; } .search-card { grid-area: search; margin-top: 0; } .how { grid-area: how; margin-top: 32px; } .notice { grid-area: notice; }
@@ -253,11 +259,16 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .summary h2 { font-size: 1rem; font-weight: 700; color: var(--g-700); }
 .sum-big { margin-top: 8px; font-size: 1.35rem; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; }
 .sum-big strong { display: block; font-size: 2.4rem; line-height: 1.2; color: var(--p-600); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.sum-share { margin-top: 10px; font-size: 1.02rem; font-weight: 700; color: var(--g-900); }
-.sum-share b { color: var(--p-600); font-variant-numeric: tabular-nums; }
-.sum-sub { margin-top: 8px; font-size: .94rem; color: var(--g-700); }
+/* 노출 비중 두 칸(숫자가 먼저 눈에 들어오게 숫자 위, 이름 아래) */
+.sum-share { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.sum-share > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--p-50); }
+.sum-share > .ss-hu { background: var(--g-50); }
+.sum-share dt { font-size: .86rem; font-weight: 700; color: var(--g-700); line-height: 1.4; }
+.sum-share dd { font-size: 1.6rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; color: var(--p-600); font-variant-numeric: tabular-nums; }
+.sum-share > .ss-hu dd { color: var(--g-900); }
+.sum-sub { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--g-100); font-size: .86rem; line-height: 1.55; color: var(--g-600); }
 @media (min-width: 768px) { .sum-big strong { display: inline; font-size: 2.75rem; margin-right: 6px; } .sum-big { font-size: 1.6rem; } }
-.bars { margin-top: 20px; display: grid; gap: 12px; }
+.bars { margin-top: 16px; display: grid; gap: 12px; }
 .bar-row { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 12px; }
 .bar-name { font-size: .88rem; font-weight: 700; color: var(--g-700); }
 .bar { display: flex; height: 28px; border-radius: var(--r-md); overflow: hidden; background: var(--g-50); gap: 2px; }
@@ -283,7 +294,10 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .tasks { margin-top: 32px; }
 .tasks-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .tasks-head h2 { font-size: 1.3rem; font-weight: 700; }
-.filter { margin-bottom: 8px; }
+/* 거르기 칩은 한 줄로(휴대폰에서 두 줄로 꺾이면 목록 시작이 밀린다). 넘치면 옆으로 민다 */
+.filter { margin-bottom: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.filter::-webkit-scrollbar { display: none; }
+.filter .chip { flex: none; }
 .task-list { margin-top: 12px; display: grid; gap: 8px; }
 .task-list > li { animation: fadeUp .3s var(--ease) both; border-radius: var(--r-xl); }
 .task-list > li.changed { animation: fadeUp .3s var(--ease) both, flash 1.6s ease-out .3s; }
@@ -291,6 +305,13 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .task-row { position: relative; display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px 44px 16px 16px; border: 1px solid var(--g-200); border-radius: var(--r-xl); background: transparent;
   transition: border-color .15s, background-color .15s, box-shadow .2s; }
 .task-row.sel { border-color: var(--p-600); box-shadow: 0 0 0 1px var(--p-600); }
+/* 왼쪽 색 띠: 배지를 읽지 않아도 AI 중심(진한 파랑)·보조(옅은 파랑)·사람 중심(회색)이 훑어 보인다. 요약 막대와 같은 색 */
+.task-row::before { content: ''; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; }
+.task-row.t-major::before { background: var(--p-500); }
+.task-row.t-assist::before { background: var(--p-300); }
+.task-row.t-human::before, .task-row.t-away::before { background: var(--g-300); }
+.task-sep { margin: 12px 0 8px; font-size: .9rem; font-weight: 700; color: var(--g-600); }
+@media (max-width: 599px) { .task-row { padding: 14px 40px 14px 16px; } .task-go { right: 10px; } }
 .task-row:active { background: var(--g-50); }
 @media (hover: hover) { .task-row:hover { border-color: var(--p-400); } }
 .task-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -398,7 +419,8 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .pc-title { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
 .pc-line { color: var(--g-700); font-size: .96rem; }
 .pc-more { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; color: var(--p-600); font-weight: 700; font-size: .94rem; }
-@media (min-width: 900px) { .path-list { grid-template-columns: repeat(3, 1fr); } }
+/* 세 경로를 나란히 둘 때 카드 높이를 맞춘다(가운데 카드만 길어 보이던 것) */
+@media (min-width: 768px) { .path-list { grid-template-columns: repeat(3, 1fr); } .path-list > li { display: flex; } .path-list .path-card { align-content: start; } }
 .sub[hidden], .paths[hidden], .panel[hidden] { display: none; }
 .sub:not([hidden]), .paths:not([hidden]) { animation: fadeUp .26s var(--ease); }
 .back-btn { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: var(--g-700); font-weight: 700; font-size: .94rem; margin-bottom: 8px; }
@@ -420,6 +442,8 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .two-col.info { flex-direction: column; }
 .col-main > .block:first-child { margin-top: 0; }
 .col-side { display: grid; gap: 16px; align-content: start; }
+/* 태블릿(640~1023px): 오른쪽 칸이 본문 위아래로 쌓일 때 카드를 두 줄로 놓아 너무 넓은 카드가 되지 않게 */
+@media (min-width: 640px) and (max-width: 1023px) { .col-side { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } .col-side > :last-child:nth-child(odd):not(:first-child) { grid-column: 1 / -1; } }
 @media (min-width: 1024px) {
   .two-col:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; align-items: start; }
   .two-col.info .col-side { grid-column: 2; grid-row: 1; }
@@ -491,15 +515,23 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 /* 능력단위 × 노출(매트릭스) */
 .paths > .block:first-child { margin-top: 0; }
 .unit-list { border-top: 1px solid var(--g-200); }
-.unit-row { display: grid; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--g-200); animation: fadeUp .3s var(--ease) both; }
+/* 한 행 = [이름·과업 | 역량 버튼] + 아래 한 줄 막대. 휴대폰에서도 버튼을 이름 옆에 붙여 행 높이를 줄인다(전에는 버튼이 막대 아래 따로 한 줄) */
+.unit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'info seg' 'meter meter'; column-gap: 12px; row-gap: 8px; align-items: start;
+  padding: 14px 0; border-bottom: 1px solid var(--g-200); animation: fadeUp .3s var(--ease) both; }
+.unit-info { grid-area: info; }
+.unit-row > .unit-seg { grid-area: seg; }
+.unit-row > .unit-meter { grid-area: meter; margin-top: 0; }
 .unit-name { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .unit-tasks { font-size: .86rem; color: var(--g-600); margin-top: 2px; }
 .unit-meter { display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 8px; margin-top: 8px; }
 .unit-meter .meter-bar { grid-column: auto; }
 .unit-pct { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; font-size: .94rem; }
-.unit-seg { justify-self: start; }
-@media (min-width: 768px) {
-  .unit-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 24px; }
+@media (max-width: 599px) { .unit-name { font-size: .98rem; } .unit-seg { padding: 3px; gap: 2px; } .unit-seg button { padding: 0 10px; } }
+/* 넓은 화면: 능력단위 목록과 매트릭스를 나란히. 매트릭스는 짧아서(화면 높이 안) 목록을 내리는 동안 옆에 붙어 있게 한다 */
+@media (min-width: 1024px) {
+  .mx-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+  .mx-quad { position: sticky; top: 72px; }
+  .mx-quad .q-title { margin-top: 0; }
 }
 .q-title { font-size: 1.12rem; font-weight: 700; margin: 32px 0 4px; }
 .quad { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 6px; margin-top: 16px; }

@@ -457,8 +457,8 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
               )
               : (
                 <div className="callout">
-                  <p className="callout-title">같은 {job.jobNm}이라도 일하는 곳에 따라 달라요</p>
-                  <p>지금 결과는 전산화된 보통 직장을 가정한 일반 진단이에요. 한두 문장으로 내 상황을 알려 주면 AI가 과업 {base.length}개를 다시 진단해요.</p>
+                  <p className="callout-title">일하는 곳에 따라 결과가 달라요</p>
+                  <p>지금은 전산화된 보통 직장을 가정한 결과예요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 진단해요.</p>
                   <button className="btn primary" onClick={() => go('me')}>내 상황으로 다시 진단하기</button>
                 </div>
               )}
@@ -642,9 +642,11 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
         </div>
       </div>
       <p className="sum-big"><strong>약 {fmtHours(shown)}</strong> 줄일 수 있어요</p>
-      <p className="sum-share">하루 일의 <b>{aiPct}%</b>는 AI가 거들 수 있는 일, <b>{100 - aiPct}%</b>는 사람 중심 일이에요.</p>
-      <p className="sum-sub">하루 {hours}시간 중 AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
-        {!touched && <> 과업마다 시간이 같다고 보고 계산했어요. <button className="link inline" onClick={onTune}>시간 맞추기</button></>}</p>
+      {/* 기획안 지표 '노출 비중'. 본문 글처럼 묻혀서 휴대폰에서 눈에 띄지 않았다(10/30 사용자 확인) → 두 칸 숫자로 따로 세운다 */}
+      <dl className="sum-share">
+        <div className="ss-ai"><dt>AI가 거드는 일</dt><dd>{aiPct}%</dd></div>
+        <div className="ss-hu"><dt>사람 중심 일</dt><dd>{100 - aiPct}%</dd></div>
+      </dl>
       <div className="bars">
         <div className="bar-row">
           <span className="bar-name">지금</span>
@@ -665,6 +667,8 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
         <li><i className="k-human" />사람 중심 {cnt('human')}개</li>
         <li><i className="k-free" />줄어드는 시간</li>
       </ul>
+      <p className="sum-sub">AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
+        {!touched && <> 과업마다 시간이 같다고 봤어요. <button className="link inline" onClick={onTune}>시간 맞추기</button></>}</p>
     </section>
   )
 }
@@ -680,7 +684,7 @@ function TaskList({ tasks, off, hOf, sel, onPick, filter, setFilter, drawKey, on
         <h2 id="tasks-h">과업별 진단</h2>
       </div>
       <div className="chips filter" role="group" aria-label="과업 거르기">
-        {[['all', `전체 ${tasks.length}`], ['ai', `AI로 줄일 수 있는 일 ${ai.length}`], ['human', `사람 중심 ${human.length}`]].map(([k, l]) => (
+        {[['all', `전체 ${tasks.length}`], ['ai', `AI가 거드는 일 ${ai.length}`], ['human', `사람 중심 ${human.length}`]].map(([k, l]) => (
           <button key={k} className={`chip${filter === k ? ' on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
         ))}
       </div>
@@ -688,9 +692,12 @@ function TaskList({ tasks, off, hOf, sel, onPick, filter, setFilter, drawKey, on
       <ul className="task-list">
         {shown.map((t, i) => {
           const k = kindOf(t)
+          // '전체'에서는 AI가 거드는 일 → 사람 중심 일 순서라, 그 경계에 짧은 구분 제목을 둬 목록을 두 덩어리로 훑게 한다
+          const sep = filter === 'all' && ai.length > 0 && i === ai.length
           return (
-            <li key={`${drawKey}-${t.id}`} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} className={t.changed ? 'changed' : ''}>
-              <button className={`task-row${sel === t.id ? ' sel' : ''}`} aria-expanded={sel === t.id} onClick={() => onPick(t.id)}>
+            <li key={`${drawKey}-${t.id}`} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} className={`${t.changed ? 'changed' : ''}${sep ? ' sep' : ''}`}>
+              {sep && <p className="task-sep">사람 중심 일 {human.length}</p>}
+              <button className={`task-row t-${k}${sel === t.id ? ' sel' : ''}`} aria-expanded={sel === t.id} onClick={() => onPick(t.id)}>
                 <span className="task-top">
                   <span className={`badge ${k}`}>{KIND[k].name}</span>
                   {t.split && <span className="badge line">판단 갈림</span>}
@@ -1164,7 +1171,7 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
       <div className="paths" hidden={act !== null}>
         <section className="block">
           <h2>줄어드는 시간으로 무엇을 할까요</h2>
-          <p className="desc">세 가지 경로 중 기본 추천은 ‘남아서 적응’이에요. 다른 경로도 함께 보여 드려요. 고르는 건 본인이에요.</p>
+          <p className="desc">기본 추천은 ‘남아서 적응’이에요. 추천하지 않은 경로도 함께 보여 드려요. 고르는 건 본인이에요.</p>
           <ul className="path-list">
             <li>
               <button className="path-card main" onClick={() => open('stay')}>
@@ -1291,16 +1298,20 @@ function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
           ? <>AI가 과업 문장과 NCS 능력단위 정의를 비교해 과업 {tasks.length - loose.length}개를 능력단위 {items.length}개에 이었어요 <span className="tag ai">AI 작성</span> 막대는 그 능력단위에 쓰는 시간 중 AI로 줄일 수 있는 일의 비중이에요.</>
           : '이 직업은 NCS 능력단위 연결을 찾지 못해 과업 단위로 보여 드려요. 막대는 AI로 줄일 수 있는 일인지를 보여 줘요.'}
       </p>
+      {/* 넓은 화면: 왼쪽 능력단위 목록 + 오른쪽 매트릭스(고르는 대로 옆 칸에 놓이는 걸 바로 보게). 휴대폰은 위아래 */}
+      <div className="mx-grid">
+      <div className="mx-units">
       <ul className="unit-list">
         {items.map((it, i) => (
           <li key={it.key} className="unit-row" style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}>
             <div className="unit-info">
               <p className="unit-name">{it.name} {it.weak && <span className="badge line">연결 약함</span>}</p>
               {byUnit && <p className="unit-tasks">{it.ts.map(nameOf).join(' · ')}</p>}
-              <div className="unit-meter">
-                <span className="meter-bar" aria-hidden="true"><i style={{ width: `${Math.round(it.share * 100)}%` }} /></span>
-                <span className="unit-pct">{Math.round(it.share * 100)}%</span>
-              </div>
+            </div>
+            {/* 막대는 이름 줄 아래 한 줄을 다 쓴다(휴대폰에서 이름 옆에 역량 버튼을 붙여 행 높이를 줄이려고) */}
+            <div className="unit-meter">
+              <span className="meter-bar" aria-hidden="true"><i style={{ width: `${Math.round(it.share * 100)}%` }} /></span>
+              <span className="unit-pct">{Math.round(it.share * 100)}%</span>
             </div>
             <div className="seg sm unit-seg" role="group" aria-label={`${it.name} 내 역량`}>
               {LEVELS.map(([v, l]) => (
@@ -1314,6 +1325,8 @@ function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
       {items.some((it) => it.weak) && <p className="fine">연결 약함: AI가 과업과 능력단위의 관련이 느슨하다고 본 경우예요. 참고로만 봐 주세요.</p>}
       {loose.length > 0 && <p className="fine">능력단위와 잇지 못한 과업 {loose.length}개({loose.slice(0, 3).map(nameOf).join(', ')}{loose.length > 3 ? ' 등' : ''})는 매트릭스에서 뺐어요.</p>}
 
+      </div>
+      <div className="mx-quad">
       <h3 className="q-title">역량 × AI 노출</h3>
       <p className="fine">잡케어 능력단위 자가진단 결과가 있으면 같은 결과를, 없으면 내 생각대로 골라 주세요. 우수·보통은 ‘갖춤’, 미흡은 ‘보강 필요’로 봐요. 고른 내용은 저장하지 않아요.</p>
       <div className="quad" aria-live="polite">
@@ -1327,7 +1340,9 @@ function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
         {cell('base')}
         {cell('check')}
       </div>
-      <p className="fine q-left">{rated === 0 ? '위에서 역량을 고르면 해당 칸에 놓여요.' : `${items.length}개 중 ${rated}개를 골랐어요.`}</p>
+      <p className="fine q-left">{rated === 0 ? '능력단위마다 역량을 고르면 해당 칸에 놓여요.' : `${items.length}개 중 ${rated}개를 골랐어요.`}</p>
+      </div>
+      </div>
     </section>
   )
 }
