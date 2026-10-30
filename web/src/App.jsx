@@ -1243,11 +1243,12 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
 
       {sub('남아서 적응', <span className="badge major">기본 추천</span>, (
         <>
-          <p className="desc">{exposedCount > 0 ? `AI 중심·보조 과업에 AI 도구를 써 보고, 줄어드는 약 ${fmtHours(freed)}을 사람 중심 과업 쪽으로 옮기는 방향이에요.` : '지금 진단은 대부분 사람 중심 과업이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
-          {focus && (
-            <p className="focus-note">능력단위 <strong>{focus.name}</strong>에 맞는 과정을 먼저 보여 드려요. <button className="link inline" onClick={() => setFocus(null)}>직업 전체로 보기</button></p>
-          )}
-          <Courses keyword={job.courseKeyword} ncs={job.ncs || []} aiFields={job.aiFields || []} prefer={focus?.code8} onLoaded={onCourses} />
+          <Courses keyword={job.courseKeyword} ncs={job.ncs || []} aiFields={job.aiFields || []} prefer={focus?.code8} onLoaded={onCourses}>
+            <p className="desc">{exposedCount > 0 ? `AI 중심·보조 과업에 AI 도구를 써 보고, 줄어드는 약 ${fmtHours(freed)}을 사람 중심 과업 쪽으로 옮기는 방향이에요.` : '지금 진단은 대부분 사람 중심 과업이에요. 하던 일을 이어 가며 기록·문서 일부에 AI 도구를 더해 볼 수 있어요.'}</p>
+            {focus && (
+              <p className="focus-note">능력단위 <strong>{focus.name}</strong>에 맞는 과정을 먼저 보여 드려요. <button className="link inline" onClick={() => setFocus(null)}>직업 전체로 보기</button></p>
+            )}
+          </Courses>
           <PlanBuilder job={job} freed={freed} courses={courses} plan={plan} />
         </>
       ), 'stay')}
@@ -1426,7 +1427,7 @@ function AdjCompare({ job, onPickJob }) {
 
 // 훈련과정은 서버 함수(/api/courses)를 거쳐 조회한다. 인증키는 서버에만 있고 브라우저로 내려오지 않는다.
 // 종류: 내일배움카드(310L01, 내가 신청) / 사업주훈련(311L01, 회사가 지원하는 재직자 과정)
-function Courses({ keyword, ncs: jobNcs, aiFields, prefer, onLoaded }) {
+function Courses({ keyword, ncs: jobNcs, aiFields, prefer, onLoaded, children }) {
   const [state, setState] = useState({ loading: true })
   const [kind, setKind] = useState('card')
   // 조회 분야 = 노출 과업을 이은 AI 활용 분야(기획안 3.3)를 앞에, 직업 자기 분야를 뒤에. 겹치면 AI 활용 분야로 본다.
@@ -1447,53 +1448,63 @@ function Courses({ keyword, ncs: jobNcs, aiFields, prefer, onLoaded }) {
     return () => { alive = false }
   }, [q])
   const list = state.courses || []
+  const aiCount = state.loading ? '찾는 중'
+    : state.ok === false ? '조회 안 됨' // 조회 실패를 0개로 보이면 과정이 없다는 뜻이 된다
+      : `${(state.aiTotal ?? list.filter(isAiCourse).length).toLocaleString('ko-KR')}개`
   return (
-    <section className="block">
-      <div className="courses-head">
-        <h3>AI 활용 훈련과정</h3>
-        <div className="seg sm" role="group" aria-label="훈련 종류">
-          {[['card', '내일배움카드'], ['employer', '사업주훈련']].map(([k, l]) => (
-            <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
-          ))}
-        </div>
-      </div>
-      <p className="fine">{kind === 'card' ? '내가 신청하는 국민내일배움카드 과정' : '회사가 지원하는 재직자 사업주훈련 과정'}, {cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`}, 90일 안에 개강</p>
-      {/* 이 서비스의 핵심 연결: 노출 과업 → NCS → 실제 AI 활용 과정. 직업 이름으로는 찾기 어려운 과정이 여기서 나온다 */}
+    <>
+      {/* 이 서비스의 핵심 연결: 노출 과업 → NCS → 실제 AI 활용 과정. 직업 이름으로는 찾기 어려운 과정이 여기서 나온다.
+          경로 제목 바로 아래에 둔다(10/30 S21 점검: 목록 안에 글자 상자로 있어 안내문처럼 지나쳤다) */}
       {cur?.ai && (
-        <ol className="flow" aria-label="훈련과정을 찾은 경로">
-          <li><span>AI가 거드는 과업</span><b>{cur.tasks[0]}{cur.tasks.length > 1 ? ` 외 ${cur.tasks.length - 1}개` : ''}</b></li>
-          <li><span>NCS 세분류</span><b>{cur.name}</b></li>
-          <li><span>AI 활용 과정</span><b>{state.loading ? '찾는 중' : `${(state.aiTotal ?? list.filter(isAiCourse).length).toLocaleString('ko-KR')}개`}</b></li>
-        </ol>
+        <figure className="flow">
+          <figcaption>직업 이름이 아니라 과업에서 찾았어요</figcaption>
+          <ol aria-label="훈련과정을 찾은 경로">
+            <li><i aria-hidden="true">1</i><span>AI가 거드는 과업</span><b>{cur.tasks[0]}{cur.tasks.length > 1 ? ` 외 ${cur.tasks.length - 1}개` : ''}</b></li>
+            <li><i aria-hidden="true">2</i><span>NCS 세분류</span><b>{cur.name}</b></li>
+            <li><i aria-hidden="true">3</i><span>{kind === 'card' ? '내일배움카드' : '사업주훈련'} AI 활용 과정</span><b>{aiCount}</b></li>
+          </ol>
+        </figure>
       )}
-      {ncs.length > 1 && (
-        <div className="chips" role="group" aria-label="훈련 분야">
-          {ncs.map((n, i) => <button key={n.code} className={`chip sm${i === sel ? ' on' : ''}`} aria-pressed={i === sel} onClick={() => setSel(i)}>{n.ai ? `AI 활용 · ${n.name}` : n.name}</button>)}
+      {children}
+      <section className="block">
+        <div className="courses-head">
+          <h3>AI 활용 훈련과정</h3>
+          <div className="seg sm" role="group" aria-label="훈련 종류">
+            {[['card', '내일배움카드'], ['employer', '사업주훈련']].map(([k, l]) => (
+              <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
+            ))}
+          </div>
         </div>
-      )}
-      {state.loading && <ul className="list skeleton" aria-label="훈련과정을 불러오는 중">{[0, 1, 2].map((i) => <li key={i}><span /></li>)}</ul>}
-      {!state.loading && list.length === 0 && (
-        <p className="desc">{state.ok === false ? '지금은 훈련과정을 불러올 수 없어요. 고용24에서 직접 찾아보세요.' : '조건에 맞는 과정이 없어요.'}</p>
-      )}
-      {state.source === 'snapshot' && <p className="fine">실시간 조회가 안 돼서 {state.snapshotAt} 저장본을 보여 드려요.</p>}
-      {!state.loading && list.length > 0 && (
-        <ul className="list">
-          {list.map((c) => (
-            <li key={`${c.trprId}-${c.trprDegr}`}>
-              <a className="list-btn" href={c.titleLink} target="_blank" rel="noopener noreferrer">
-                <span>
-                  <span className="list-title">{isAiCourse(c) && <span className="badge assist">AI 활용</span>} {c.title}</span>
-                  <span className="list-meta">{c.subTitle}, {fmtDate(c.traStartDate)} 개강{Number(c.courseMan) > 0 ? `, 수강비 ${Number(c.courseMan).toLocaleString('ko-KR')}원` : ''}</span>
-                </span>
-                {Icon.out}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {state.total > 0 && <p className="fine">{state.aiTotal > 0 ? `전체 ${state.total.toLocaleString()}개 중 AI 활용 과정 ${state.aiTotal.toLocaleString()}개를 먼저, 가까운 개강 순으로 보여 드려요. ` : `전체 ${state.total.toLocaleString()}개 중 가까운 개강 순이에요. `}
-        과정을 누르면 고용24에서 {kind === 'card' ? '내일배움카드로 신청' : '회사를 통해 신청'}할 수 있어요. {cur?.ai && <>과업과 분야의 연결은 AI가 골랐어요 <span className="tag ai">AI 작성</span></>}</p>}
-    </section>
+        <p className="fine">{kind === 'card' ? '내가 신청하는 국민내일배움카드 과정' : '회사가 지원하는 재직자 사업주훈련 과정'}, {cur ? `NCS ${cur.name}` : `‘${keyword}’ 검색`}, 90일 안에 개강</p>
+        {ncs.length > 1 && (
+          <div className="chips" role="group" aria-label="훈련 분야">
+            {ncs.map((n, i) => <button key={n.code} className={`chip sm${i === sel ? ' on' : ''}`} aria-pressed={i === sel} onClick={() => setSel(i)}>{n.ai ? `AI 활용 · ${n.name}` : n.name}</button>)}
+          </div>
+        )}
+        {state.loading && <ul className="list skeleton" aria-label="훈련과정을 불러오는 중">{[0, 1, 2].map((i) => <li key={i}><span /></li>)}</ul>}
+        {!state.loading && list.length === 0 && (
+          <p className="desc">{state.ok === false ? '지금은 훈련과정을 불러올 수 없어요. 고용24에서 직접 찾아보세요.' : '조건에 맞는 과정이 없어요.'}</p>
+        )}
+        {state.source === 'snapshot' && <p className="fine">실시간 조회가 안 돼서 {state.snapshotAt} 저장본을 보여 드려요.</p>}
+        {!state.loading && list.length > 0 && (
+          <ul className="list">
+            {list.map((c) => (
+              <li key={`${c.trprId}-${c.trprDegr}`}>
+                <a className="list-btn" href={c.titleLink} target="_blank" rel="noopener noreferrer">
+                  <span>
+                    <span className="list-title">{isAiCourse(c) && <span className="badge assist">AI 활용</span>} {c.title}</span>
+                    <span className="list-meta">{c.subTitle}, {fmtDate(c.traStartDate)} 개강{Number(c.courseMan) > 0 ? `, 수강비 ${Number(c.courseMan).toLocaleString('ko-KR')}원` : ''}</span>
+                  </span>
+                  {Icon.out}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {state.total > 0 && <p className="fine">{state.aiTotal > 0 ? `전체 ${state.total.toLocaleString()}개 중 AI 활용 과정 ${state.aiTotal.toLocaleString()}개를 먼저, 가까운 개강 순으로 보여 드려요. ` : `전체 ${state.total.toLocaleString()}개 중 가까운 개강 순이에요. `}
+          과정을 누르면 고용24에서 {kind === 'card' ? '내일배움카드로 신청' : '회사를 통해 신청'}할 수 있어요. {cur?.ai && <>과업과 분야의 연결은 AI가 골랐어요 <span className="tag ai">AI 작성</span></>}</p>}
+      </section>
+    </>
   )
 }
 

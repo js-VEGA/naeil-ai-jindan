@@ -82,7 +82,8 @@ async function run(browser, width, height, mobile) {
 
   must(await click('.path-card', '남아서 적응'), '남아서 적응 카드 없음')
   await wait(500)
-  must(await p.$('.flow'), '과업→NCS→과정 연결 그림 없음')
+  must(await p.evaluate(() => document.querySelector('.sub:not([hidden]) > h2')?.nextElementSibling?.matches('.flow')), '과업→NCS→과정 연결이 경로 제목 바로 아래에 없음')
+  must((await p.$$('.flow li')).length === 3, '연결 그림 칸이 3개가 아님')
   must(await p.evaluate(() => document.querySelector('.sub:not([hidden]) .list-title')?.textContent.includes('시험 과정')), '훈련과정 목록 없음')
   await noOverflow('남아서 적응')
   await click('.back-btn', '처음으로')

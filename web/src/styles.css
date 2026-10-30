@@ -633,18 +633,25 @@ button.cmp-row:active { background: var(--g-50); }
 .path-facts dt { font-size: .84rem; font-weight: 700; color: var(--g-700); line-height: 1.4; }
 .path-facts dd { font-size: 1.4rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .paths .fine { margin-top: 4px; }
-/* 핵심 연결 그림: 노출 과업 → NCS → AI 활용 과정. 좁으면 위아래, 넓으면 가로 */
-.flow { display: grid; gap: 8px; margin: 12px 0; padding: 14px; border-radius: var(--r-xl); background: var(--p-50); border: 1px solid var(--p-200); }
-.flow li { position: relative; display: grid; gap: 1px; }
+/* 핵심 연결 그림: 과업 → NCS → AI 활용 과정. 마지막 칸만 채워 눈이 과정 수에서 끝나게 한다. 좁으면 위아래, 넓으면 가로 */
+.flow { margin: 8px 0 16px; }
+.flow figcaption { margin-bottom: 8px; font-size: .94rem; font-weight: 700; color: var(--p-700); }
+.flow ol { display: grid; gap: 24px; }
+.flow li { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 12px; align-items: center; align-content: center; padding: 12px 14px; border-radius: var(--r-lg); background: var(--p-50); border: 1px solid var(--p-200); }
+.flow i { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--p-600); color: #fff; font-style: normal; font-weight: 700; font-size: .88rem; }
 .flow span { font-size: .8rem; font-weight: 700; color: var(--p-700); }
 .flow b { font-size: 1.06rem; line-height: 1.4; text-wrap: balance; }
-.flow li:last-child b { font-size: 1.4rem; color: var(--p-600); font-variant-numeric: tabular-nums; }
-.flow li + li { padding-top: 22px; }
-.flow li + li::before { content: '↓'; position: absolute; left: 2px; top: -2px; color: var(--p-500); font-weight: 700; }
+.flow li:last-child { background: var(--p-600); border-color: var(--p-600); }
+.flow li:last-child i { background: #fff; color: var(--p-600); }
+.flow li:last-child span { color: #fff; }
+.flow li:last-child b { font-size: 1.9rem; line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums; }
+/* 칸 사이 틈에 화살표를 그린다: ::before 는 줄기, ::after 는 머리 */
+.flow li + li::before { content: ''; position: absolute; left: 26px; top: -25px; width: 3px; height: 14px; background: var(--p-500); }
+.flow li + li::after { content: ''; position: absolute; left: 21px; top: -12px; border: 7px solid transparent; border-bottom-width: 0; border-top: 9px solid var(--p-500); }
 @media (min-width: 768px) {
-  .flow { grid-template-columns: 1.4fr 1fr 1fr; gap: 28px; align-items: center; padding: 16px 20px; }
-  .flow li + li { padding-top: 0; }
-  .flow li + li::before { content: '→'; left: -22px; top: 50%; transform: translateY(-50%); }
+  .flow ol { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  .flow li + li::before { left: -30px; top: calc(50% - 2px); width: 14px; height: 3px; }
+  .flow li + li::after { left: -17px; top: calc(50% - 7px); border-width: 7px 0 7px 9px; border-color: transparent transparent transparent var(--p-500); }
 }
 .list-title .badge { vertical-align: 1px; margin-right: 2px; }
 .takeaway { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font: inherit; font-size: .9rem; line-height: 1.6; color: var(--g-700); }
