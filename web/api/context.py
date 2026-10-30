@@ -12,10 +12,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ai import RUBRIC, JsonHandler, Limiter, Reject, ask, clean, digest, norm_verdict  # noqa: E402
+from _ai import RUBRIC, JsonHandler, Limiter, Reject, TTLCache, ask, clean, digest, norm_verdict  # noqa: E402
 
 limiter = Limiter(per_hour=12, daily=300)
-_cache: dict = {}
+_cache = TTLCache(ttl=600, max_items=300)
 
 
 def build_prompt(job, context, tasks):
@@ -57,8 +57,9 @@ class handler(JsonHandler):
             label = t.get("label") if t.get("label") in ("E0", "E1", "E2") else "E0"
             tasks.append({"id": tid, "text": clean(t.get("text"), 2, 300, "과업"), "label": label})
         key = digest(job, context, *[t["id"] for t in tasks])
-        if key in _cache:
-            return _cache[key]
+        hit = _cache.get(key)
+        if hit:
+            return hit
         limiter.check(ip)
         res = ask(build_prompt(job, context, tasks), timeout=45)
         d = res["data"]
@@ -74,7 +75,5 @@ class handler(JsonHandler):
         if not items:
             raise Reject(503, "AI 답을 읽지 못했어요. 다시 한 번 해 주세요.")
         out = {"read": [str(x)[:30] for x in (d.get("read") or [])][:3], "items": items, "verified": False, "model": res["model"]}
-        if len(_cache) > 300:
-            _cache.clear()
-        _cache[key] = out
+        _cache.put(key, out)
         return out

@@ -12,10 +12,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ai import JsonHandler, Limiter, Reject, ask, clean, digest  # noqa: E402
+from _ai import JsonHandler, Limiter, Reject, TTLCache, ask, clean, digest  # noqa: E402
 
 limiter = Limiter(per_hour=10, daily=200)
-_cache: dict = {}
+_cache = TTLCache(ttl=600, max_items=200)
 KIND = {"major": "AI 중심", "assist": "AI 보조"}
 
 
@@ -33,7 +33,7 @@ def build_prompt(job, context, freed, exposed, human, courses, adjacent):
 {ex}
 [사람 몫으로 남는 과업]
 {hu}
-[고를 수 있는 내일배움카드 훈련과정 — 이 목록에 있는 것만 쓴다]
+[고를 수 있는 고용24 훈련과정(내일배움카드 또는 사업주훈련) — 이 목록에 있는 것만 쓴다]
 {co}
 [인접 직업 후보]
 {ad}
@@ -81,8 +81,9 @@ class handler(JsonHandler):
                 courses.append({"id": str(c["id"])[:40], "title": str(c.get("title", ""))[:80], "org": str(c.get("org", ""))[:30], "start": str(c.get("start", ""))[:10]})
         adjacent = [{"name": clean(a.get("name"), 1, 40, "직업"), "exposure": _share(a.get("exposure"))} for a in (body.get("adjacent") or [])[:3] if isinstance(a, dict)]
         key = digest(job, context, str(freed), *[e["name"] for e in exposed], *human, *[c["id"] for c in courses])
-        if key in _cache:
-            return _cache[key]
+        hit = _cache.get(key)
+        if hit:
+            return hit
         limiter.check(ip)
         res = ask(build_prompt(job, context, freed, exposed, human, courses, adjacent), timeout=50)
         d = res["data"]
@@ -105,7 +106,5 @@ class handler(JsonHandler):
             raise Reject(503, "AI 답을 읽지 못했어요. 다시 한 번 해 주세요.")
         out = {"summary": str(d.get("summary", "")).strip()[:100], "phases": phases, "caution": str(d.get("caution", "")).strip()[:140],
                "verified": False, "model": res["model"]}
-        if len(_cache) > 200:
-            _cache.clear()
-        _cache[key] = out
+        _cache.put(key, out)
         return out

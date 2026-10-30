@@ -7,6 +7,7 @@
 // - useMemo: 계산 결과를 기억해 두고, 재료가 바뀔 때만 다시 계산한다.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import Privacy from './Privacy.jsx'
 
 const SOURCE = '출처: 고용24 OpenAPI(한국고용정보원)'
 // 이의 신청 받을 주소(구글 폼). Vercel 환경변수 VITE_APPEAL_URL 로 바꿀 수 있다. 키가 아니라 공개 주소다.
@@ -79,6 +80,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [loadingJob, setLoadingJob] = useState(false)
   const [job, setJob] = useState(null)
+  const [page, setPage] = useState('main') // main | privacy (개인정보 처리방침)
 
   // 직업 목록(정적 JSON, 약 55KB)을 한 번 불러온다. 서버에 아무것도 보내지 않는다.
   useEffect(() => {
@@ -93,11 +95,13 @@ export default function App() {
     window.scrollTo(0, 0)
     const h = document.querySelector('main h1')
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }) }
-  }, [job])
+  }, [job, page])
 
   // 고른 직업의 과업·판정 파일만 따로 불러온다(전 직업을 한 번에 받으면 느리다)
   // 요청 번호: 직업을 빠르게 바꾸거나 첫 화면으로 돌아갔을 때, 늦게 도착한 이전 응답이 지금 화면을 덮어쓰지 않게 한다
   const reqRef = useRef(0)
+  const jobRef = useRef(null) // 지금 열린 직업(hashchange 처리 함수가 최신 값을 읽게 ref 에 둔다)
+  jobRef.current = job
   const loadJob = (jobCd) => {
     const id = ++reqRef.current
     setLoadingJob(true)
@@ -113,8 +117,11 @@ export default function App() {
   useEffect(() => {
     const sync = () => {
       const m = window.location.hash.match(/^#\/(K\d{9})$/)
-      if (m) loadJob(m[1])
-      else { reqRef.current++; setLoadingJob(false); withTransition(() => setJob(null)) }
+      const doc = window.location.hash === '#/privacy'
+      // 처리방침은 진단 화면을 지우지 않고 위에 띄운다(뒤로 가면 적던 내용·결과가 그대로 남게)
+      if (doc) withTransition(() => setPage('privacy'))
+      else if (m) { setPage('main'); if (jobRef.current?.jobCd !== m[1]) loadJob(m[1]) } // 처리방침에서 돌아올 때는 다시 받지 않는다
+      else { reqRef.current++; setLoadingJob(false); withTransition(() => { setJob(null); setPage('main') }) }
     }
     sync()
     window.addEventListener('hashchange', sync)
@@ -142,8 +149,10 @@ export default function App() {
       {loadingJob && <div className="loadbar" role="progressbar" aria-label="직업 정보를 불러오는 중" />}
       <main id="main" className="wrap">
         {error && <p className="alert" role="alert">{error}</p>}
-        {!job && <Home jobs={data?.jobs} meta={data?.meta} onPick={chooseJob} busy={loadingJob} />}
-        {job && <Plan key={job.jobCd} job={job} meta={data?.meta} allJobs={data?.jobs} onBack={goHome} onPickJob={chooseJob} />}
+        {page === 'privacy' && <Privacy appealUrl={APPEAL_URL} backLabel={job ? `${job.jobNm} 진단으로` : '홈'}
+          onBack={() => { window.location.hash = job ? `/${job.jobCd}` : '' }} />}
+        {page === 'main' && !job && <Home jobs={data?.jobs} meta={data?.meta} onPick={chooseJob} busy={loadingJob} />}
+        {job && <div hidden={page !== 'main'}><Plan key={job.jobCd} job={job} meta={data?.meta} allJobs={data?.jobs} onBack={goHome} onPickJob={chooseJob} /></div>}
       </main>
       {/* 꼬리말: 공공 누리집 관례대로 출처·고지·저작권만 짧게(음슴체). 서비스 설명은 첫 화면에 둔다 */}
       <footer className="foot">
@@ -154,6 +163,8 @@ export default function App() {
             <li>과업 판정·근거·계획 초안은 생성형 AI가 작성함. 직업의 미래를 예측하지 않음.</li>
             <li>고용24 OpenAPI 활용 해커톤 출품작이며, 고용24·한국고용정보원의 공식 서비스가 아님.</li>
           </ul>
+          {/* 작성지침: 처리방침은 다른 고지와 구별되게(굵게) 모든 화면에서 찾기 쉬운 곳에 둔다 */}
+          <p className="foot-links"><a href="#/privacy"><b>개인정보 처리방침</b> 및 이용 안내</a></p>
           <p className="foot-copy">© 2026 내 일 AI 진단. All rights reserved.</p>
         </div>
       </footer>
@@ -239,6 +250,7 @@ function Home({ jobs, meta, onPick, busy }) {
           <li><b>1</b><div><strong>직업 고르기</strong><span>고용24 직업정보 492개 직업 중에서 찾아요.</span></div></li>
           <li><b>2</b><div><strong>과업별 진단 보기</strong><span>과업마다 AI로 시간을 절반 넘게 줄일 수 있는지, 그 근거를 봐요.</span></div></li>
           <li><b>3</b><div><strong>내 상황으로 다시 진단</strong><span>일하는 곳을 한두 문장으로 적으면 AI가 내 상황에 맞춰 다시 판단해요.</span></div></li>
+          <li><b>4</b><div><strong>다음 행동 찾기</strong><span>NCS 능력단위별로 내 역량을 겹쳐 보고, 고용24 훈련과정이나 인접 직업으로 이어 가요.</span></div></li>
         </ol>
       </section>
 
@@ -395,6 +407,14 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
                   drawKey={`${view}-${ctx.status}-${Object.keys(reviews).length}`}
                   onGuess={() => setGuess({ phase: 'guessing', answers: {} })} onRetryGuess={() => setGuess({ phase: 'guessing', answers: {} })}
                   onRestore={(id) => setWeights({ ...weights, [id]: 2 })} />}
+            {/* 결과를 다 본 사람이 멈추지 않게 다음 행동으로 잇는다(기획안: 진단 → 역량 교차 → 훈련·이동 경로) */}
+            <button className="next-cta" onClick={() => go('next')}>
+              <span>
+                <span className="next-cta-k">다음 단계</span>
+                <span className="next-cta-t">능력단위별로 내 역량을 겹쳐 보고, 고용24 훈련과정과 인접 직업을 찾아요</span>
+              </span>
+              {Icon.chevron}
+            </button>
             <p className="trust-line">사람 판정과 {CHECK.agree}% 일치(100개 과업 비교). AI가 사람보다 조금 높게 보는 편이에요. <button className="link" onClick={() => go('info')}>자세히</button></p>
           </div>
           <aside className={`side${selected ? ' open' : ''}${closing ? ' closing' : ''}`} aria-label="과업 상세">
@@ -1031,7 +1051,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone, tips, onPeek }) {
   return (
     <section className="block" aria-labelledby="ctx-h">
       <h2 id="ctx-h">내 상황으로 다시 진단해요</h2>
-      <p className="desc">같은 {job.jobNm}이라도 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요.</p>
+      <p className="desc">같은 {job.jobNm}이라도 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요(<a href="#/privacy">개인정보 처리방침</a>).</p>
       {ctx.status === 'loading' && (
         <WaitScreen title={`과업 ${base.length}개를 내 상황에 맞춰 다시 보고 있어요`} hint="보통 10~20초" items={base.map(nameOf)} tips={tips}
           quote={text.trim()}

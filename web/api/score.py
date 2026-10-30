@@ -17,11 +17,15 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.request import Request, urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _ai import TTLCache  # noqa: E402  (다른 AI 함수와 같은 짧은 캐시를 쓴다)
 
 HERE = Path(__file__).resolve().parent
 PROMPT = (HERE / "_score_prompt.txt").read_text("utf-8")
@@ -35,7 +39,8 @@ RATE_PER_HOUR = int(os.environ.get("SCORE_RATE_PER_HOUR", "20"))
 DAILY_CAP = int(os.environ.get("SCORE_DAILY_CAP", "400"))
 LABELS = {"E0", "E1", "E2", "과업아님"}
 
-_cache: dict = {}                      # 문장 해시 → 결과 (문장 자체는 보관하지 않는다)
+# 문장 해시 → 결과. 문장 자체는 보관하지 않고, 결과도 서버 메모리에 최대 10분만 둔다(_ai.TTLCache)
+_cache = TTLCache(ttl=600, max_items=500)
 _hits = defaultdict(deque)             # IP → 최근 호출 시각
 _day = {"d": "", "n": 0}
 PII = re.compile(r"(\d{6}[-\s]?[1-4]\d{6})|(01\d[-\s]?\d{3,4}[-\s]?\d{4})|(0\d{1,2}[-\s]?\d{3,4}[-\s]?\d{4})|([\w.+-]+@[\w-]+\.[\w.]+)")
@@ -65,6 +70,9 @@ def cache_key(job: str, task: str) -> str:
 
 def check_limits(ip: str):
     now = time.time()
+    # 1시간 넘게 호출이 없던 IP는 매번 지운다(개인정보 처리방침: IP는 최대 1시간 메모리에만)
+    for k in [k for k, v in _hits.items() if not v or now - v[-1] > 3600]:
+        del _hits[k]
     q = _hits[ip]
     while q and now - q[0] > 3600:
         q.popleft()
@@ -102,8 +110,9 @@ def ennoia_once(prompt: str) -> dict:
 
 def score(job: str, task: str) -> dict:
     h = cache_key(job, task)
-    if h in _cache:
-        return {**_cache[h], "cached": True}
+    hit = _cache.get(h)
+    if hit:
+        return {**hit, "cached": True}
     prompt = PROMPT.format(job=job, task=task)
     results = []
     for _ in range(RUNS):
@@ -120,9 +129,7 @@ def score(job: str, task: str) -> dict:
     top = max(set(labs), key=labs.count)
     pick = next(r for r in results if r["label"] == top)
     out = {**pick, "runs": labs, "split": len(set(labs)) > 1, "verified": False, "promptSha": PROMPT_SHA}
-    if len(_cache) > 500:
-        _cache.clear()
-    _cache[h] = out
+    _cache.put(h, out)
     return {**out, "cached": False}
 
 

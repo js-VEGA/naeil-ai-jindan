@@ -10,10 +10,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ai import RUBRIC, JsonHandler, Limiter, Reject, ask, clean, digest, norm_verdict  # noqa: E402
+from _ai import RUBRIC, JsonHandler, Limiter, Reject, TTLCache, ask, clean, digest, norm_verdict  # noqa: E402
 
 limiter = Limiter(per_hour=20, daily=500)
-_cache: dict = {}
+_cache = TTLCache(ttl=600, max_items=500)
 
 
 def build_prompt(job, task, label, reason, objection):
@@ -45,8 +45,9 @@ class handler(JsonHandler):
         reason = clean(body.get("reason") or "-", 1, 300, "근거")
         objection = clean(body.get("objection"), 5, 300, "이의 내용")
         key = digest(job, task, label, str(body.get("role") or ""), reason, objection)  # role·reason 도 키에 넣는다(바뀜 판정이 role 에 달려 있다)
-        if key in _cache:
-            return _cache[key]
+        hit = _cache.get(key)
+        if hit:
+            return hit
         limiter.check(ip)
         res = ask(build_prompt(job, task, label, reason, objection), timeout=30)
         try:
@@ -57,7 +58,5 @@ class handler(JsonHandler):
         orig_role = body.get("role") if body.get("role") in ("대체형", "보조형", "해당없음") else ""
         out = {**v, "changed": v["label"] != label or bool(orig_role and v["role"] != orig_role),
                "verified": False, "model": res["model"]}
-        if len(_cache) > 500:
-            _cache.clear()
-        _cache[key] = out
+        _cache.put(key, out)
         return out

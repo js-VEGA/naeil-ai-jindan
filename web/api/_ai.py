@@ -49,17 +49,47 @@ def digest(*parts) -> str:
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 
 
+class TTLCache:
+    """같은 요청을 다시 보낼 때(두 번 누름, 새로고침) AI를 또 부르지 않으려는 짧은 캐시.
+    키는 요청의 해시값이고 원문 문장은 넣지 않는다. 결과는 서버 메모리에만, 최대 ttl초(기본 10분) 둔다.
+    개인정보 처리방침에 '최대 10분'으로 적었으므로 꺼낼 때와 넣을 때 모두 만료된 것을 지운다."""
+
+    def __init__(self, ttl: int = 600, max_items: int = 300):
+        self.ttl, self.max = ttl, max_items
+        self.d: dict = {}
+
+    def _prune(self, now):
+        for k in [k for k, (t, _) in self.d.items() if now - t > self.ttl]:
+            del self.d[k]
+
+    def get(self, key):
+        now = time.time()
+        self._prune(now)
+        hit = self.d.get(key)
+        return hit[1] if hit else None
+
+    def put(self, key, value):
+        now = time.time()
+        self._prune(now)
+        if len(self.d) >= self.max:
+            self.d.clear()
+        self.d[key] = (now, value)
+
+    def __contains__(self, key):
+        return self.get(key) is not None
+
+
 class Limiter:
     def __init__(self, per_hour: int, daily: int):
         self.per_hour, self.daily = per_hour, daily
-        self.hits = defaultdict(deque)  # IP별 호출 시각(이 서버 인스턴스 안에서만 센다)
+        self.hits = defaultdict(deque)  # IP별 호출 시각(이 서버 인스턴스 메모리 안에서만 센다. 디스크·로그에 남기지 않는다)
         self.day = {"d": "", "n": 0}
 
     def check(self, ip: str):
         now = time.time()
-        if len(self.hits) > 2000:  # 오래 켜져 있는 인스턴스에서 키가 끝없이 쌓이지 않게 낡은 것을 지운다
-            for k in [k for k, v in self.hits.items() if not v or now - v[-1] > 3600]:
-                del self.hits[k]
+        # 1시간 넘게 호출이 없던 IP는 매번 지운다(개인정보 처리방침: IP는 최대 1시간 메모리에만)
+        for k in [k for k, v in self.hits.items() if not v or now - v[-1] > 3600]:
+            del self.hits[k]
         q = self.hits[ip]
         while q and now - q[0] > 3600:
             q.popleft()
