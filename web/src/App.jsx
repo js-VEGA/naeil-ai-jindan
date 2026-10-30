@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import Privacy from './Privacy.jsx'
+import { aliasTerms } from './aliases.js'
 
 const SOURCE = '출처: 고용24 OpenAPI(한국고용정보원)'
 // 이의 신청 받을 주소(구글 폼). Vercel 환경변수 VITE_APPEAL_URL 로 바꿀 수 있다. 키가 아니라 공개 주소다.
@@ -195,12 +196,16 @@ const Icon = {
 // ───────────────────────── 첫 화면 ─────────────────────────
 function Home({ jobs, meta, onPick, busy }) {
   const [q, setQ] = useState('')
-  const norm = (s) => s.replace(/\s/g, '')
+  const [aiOpen, setAiOpen] = useState(false) // '하는 일로 찾기'(AI)를 펼쳤는지
+  const norm = (s) => s.replace(/\s/g, '').toUpperCase()
   const nq = norm(q)
-  const matched = useMemo(
-    () => (jobs && nq ? jobs.filter((j) => norm(j.jobNm).includes(nq) || norm(j.group).includes(nq)) : []),
-    [jobs, nq],
-  )
+  // 일상 표현(선생님·요리사·콜센터 등)은 고용24 직업명 표현으로도 함께 찾는다(aliases.js)
+  const extra = useMemo(() => aliasTerms(q), [q])
+  const matched = useMemo(() => {
+    if (!jobs || !nq) return []
+    const keys = [nq, ...extra.map(norm)]
+    return jobs.filter((j) => keys.some((k) => norm(j.jobNm).includes(k) || norm(j.group).includes(k)))
+  }, [jobs, nq, extra])
   const quick = useMemo(() => (jobs ? QUICK.map((n) => jobs.find((j) => j.jobNm === n)).filter(Boolean) : []), [jobs])
   return (
     <section className="home">
@@ -222,12 +227,14 @@ function Home({ jobs, meta, onPick, busy }) {
             <div className="chips" aria-label="많이 찾는 직업">
               {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm}</button>)}
             </div>
+            {!aiOpen && <button className="link ai-open" onClick={() => setAiOpen(true)}>직업명을 모르겠어요, 하는 일로 찾기</button>}
           </>
         )}
         {nq && (
           <>
             <p className="hint" aria-live="polite">
-              {matched.length ? `검색 결과 ${matched.length}개${matched.length > 40 ? ', 앞 40개만 보여요' : ''}` : '맞는 직업이 없어요. 이름의 일부만 적어 보세요.'}
+              {matched.length ? `검색 결과 ${matched.length}개${matched.length > 40 ? ', 앞 40개만 보여요' : ''}` : '맞는 직업이 없어요. 이름의 일부만 적거나, 아래에서 하는 일로 찾아보세요.'}
+              {matched.length > 0 && extra.length > 0 && <span className="alias-note">고용24 직업명으로 함께 찾은 말: {extra.slice(0, 4).map((t) => `‘${t}’`).join(', ')}</span>}
             </p>
             <ul className="results">
               {matched.slice(0, 40).map((j) => (
@@ -241,6 +248,8 @@ function Home({ jobs, meta, onPick, busy }) {
             </ul>
           </>
         )}
+        {/* 검색이 0건이거나 직접 펼쳤을 때: 하는 일 설명으로 AI가 가까운 직업을 고른다 */}
+        {((nq && jobs && matched.length === 0) || (aiOpen && !nq)) && <AIFind onPick={onPick} busy={busy} />}
         {!jobs && <p className="hint">직업 목록을 불러오는 중이에요.</p>}
       </div>
 
@@ -263,6 +272,60 @@ function Home({ jobs, meta, onPick, busy }) {
         </div>
       </div>
     </section>
+  )
+}
+
+// 하는 일로 직업 찾기(AI): 직업명을 몰라도 한두 문장으로 492개 중 가까운 직업 3개를 고른다(/api/findjob, 저장하지 않음)
+function AIFind({ onPick, busy }) {
+  const [text, setText] = useState('')
+  const [st, setSt] = useState({ status: 'idle' })
+  const run = async () => {
+    const t = text.trim()
+    if (t.length < 5) return setSt({ status: 'error', error: '하는 일을 5자 이상 적어 주세요.' })
+    setSt({ status: 'loading' })
+    try {
+      const r = await fetch('/api/findjob', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.ok || !Array.isArray(d.picks)) return setSt({ status: 'error', error: d.error || '찾지 못했어요. 잠시 뒤 다시 해 주세요.' })
+      setSt({ status: 'done', picks: d.picks })
+    } catch {
+      setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    }
+  }
+  return (
+    <div className="aifind">
+      <label htmlFor="aifind-t" className="label">하는 일로 찾기 <span className="tag ai">AI</span></label>
+      <p className="fine">직업명을 몰라도 돼요. 하는 일을 한두 문장으로 적으면 생성형 AI가 492개 직업 중 가까운 직업을 골라 드려요. 적은 내용은 저장하지 않아요.</p>
+      <textarea id="aifind-t" rows="2" maxLength={200} value={text} onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); run() } }}
+        placeholder="예: 요양원에서 어르신 식사와 목욕을 도와드려요" />
+      <div className="actions">
+        <button className="btn secondary" onClick={run} disabled={st.status === 'loading'} aria-busy={st.status === 'loading'}>
+          {st.status === 'loading' ? <Waiting label="찾는 중" /> : '가까운 직업 찾기'}
+        </button>
+        {st.status === 'loading' && <span className="fine">보통 5~10초 걸려요.</span>}
+      </div>
+      {st.status === 'error' && <p className="alert" role="alert">{st.error}</p>}
+      {st.status === 'done' && (
+        st.picks.length > 0
+          ? (
+            <div aria-live="polite">
+              <ul className="results">
+                {st.picks.map((p) => (
+                  <li key={p.jobCd}>
+                    <button onClick={() => onPick({ jobCd: p.jobCd })} disabled={busy}>
+                      <span><span className="r-name">{p.jobNm}</span><span className="r-meta">{p.why}</span></span>
+                      {Icon.chevron}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="fine">생성형 AI가 고른 후보예요 <span className="tag ai">AI 작성</span> 맞지 않으면 다르게 적어 보세요.</p>
+            </div>
+          )
+          : <p className="desc" aria-live="polite">하는 일로 읽히지 않아요. “~를 해요”처럼 하는 일을 적어 주세요.</p>
+      )}
+    </div>
   )
 }
 
@@ -834,6 +897,10 @@ function GuessSummary({ rooms, answers, onRetry }) {
 // 90일 계획 초안(AI). 훈련과정은 화면에 보이는 목록에서만 고르게 한다
 function PlanBuilder({ job, freed, courses, plan }) {
   const [st, setSt] = useState({ status: 'idle' })
+  const boxRef = useRef(null)
+  useEffect(() => { // 기다림 화면 머리가 탭 줄에 가리지 않게(내 상황과 같은 처리)
+    if (st.status === 'loading') boxRef.current?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [st.status])
   const build = async () => {
     setSt({ status: 'loading' })
     const list = (courses || []).slice(0, 6).map((c) => ({ id: `${c.trprId}-${c.trprDegr}`, title: c.title, org: c.subTitle, start: c.traStartDate }))
@@ -851,7 +918,7 @@ function PlanBuilder({ job, freed, courses, plan }) {
   const titleOf = (id) => (st.list || []).find((c) => c.id === id)?.title
   const linkOf = (id) => (courses || []).find((c) => `${c.trprId}-${c.trprDegr}` === id)
   return (
-    <section className="block">
+    <section className="block ctx-box" ref={boxRef}>
       <h3>90일 계획 초안</h3>
       {st.status === 'loading' && (
         <WaitScreen title="AI가 90일 계획 초안을 쓰고 있어요" hint="보통 15~25초"
@@ -1027,6 +1094,11 @@ function WaitScreen({ title, hint, items = [], tips = [], quote, action }) {
 // 내 상황 맞춤(이 서비스의 차별점): 한두 문장으로 과업 전체를 AI가 한 번에 다시 판정한다
 function ContextBox({ job, base, ctx, setCtx, onDone, tips, onPeek }) {
   const [text, setText] = useState('')
+  const boxRef = useRef(null)
+  // 기다림 화면이 입력 칸 자리에 뜨면 스크롤 위치에 따라 윗부분이 탭 줄 밑에 가려졌다(WebKit 아이폰 시험에서 발견) → 시작할 때 카드 머리를 화면 위로 맞춘다
+  useEffect(() => {
+    if (ctx.status === 'loading') boxRef.current?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [ctx.status])
   const add = (s) => setText((x) => (x ? `${x.trim()} ${s}` : s))
   const run = async () => {
     const context = text.trim()
@@ -1049,7 +1121,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone, tips, onPeek }) {
     }
   }
   return (
-    <section className="block" aria-labelledby="ctx-h">
+    <section className="block ctx-box" aria-labelledby="ctx-h" ref={boxRef}>
       <h2 id="ctx-h">내 상황으로 다시 진단해요</h2>
       <p className="desc">같은 {job.jobNm}이라도 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요(<a href="#/privacy">개인정보 처리방침</a>).</p>
       {ctx.status === 'loading' && (

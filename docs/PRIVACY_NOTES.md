@@ -6,7 +6,7 @@
 ## 1. 서비스가 실제로 다루는 정보 (코드로 확인한 것)
 | 정보 | 어디서 | 어떻게 다루나 | 확인한 코드 |
 |---|---|---|---|
-| 직접 적은 문장(내 상황·이의·직접 더한 과업) | /api/context, /api/review, /api/score, /api/plan | 엔노이아로 보내 판정. 원문은 저장·로그하지 않음. 결과만 메모리 캐시 최대 10분(키는 SHA-256 해시) | `_ai.py` TTLCache, 각 함수의 `print`는 상태값만 |
+| 직접 적은 문장(하는 일로 직업 찾기·내 상황·이의·직접 더한 과업) | /api/findjob, /api/context, /api/review, /api/score, /api/plan | 엔노이아로 보내 판정. 원문은 저장·로그하지 않음. 결과만 메모리 캐시 최대 10분(키는 SHA-256 해시) | `_ai.py` TTLCache, 각 함수의 `print`는 상태값만 |
 | IP 주소 | 같은 함수들 | 시간당 횟수 제한용. 메모리에서 1시간 지난 IP는 호출마다 삭제. 로그에 쓰지 않음 | `_ai.py` Limiter, `score.py` check_limits |
 | 접속 기록 | Vercel | 플랫폼이 자동 생성. Hobby 요금제 실행 기록 1시간 보관(Vercel 문서) | 우리 코드 밖 |
 | 시간 비중·역량 선택·내 예상 | 브라우저 | 서버로 보내지 않음. localStorage·쿠키도 안 씀 | `App.jsx` (fetch 본문 확인) |

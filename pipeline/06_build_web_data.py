@@ -96,6 +96,9 @@ def main():
         "nJobs": n_files, "nTasks": n_tasks,
     }
     (OUT / "index.json").write_text(json.dumps({"meta": meta, "jobs": index}, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    # AI 직업 찾기(/api/findjob)가 읽는 직업 목록. 서버 함수는 public 폴더를 못 읽어서 api 폴더에 따로 둔다
+    (ROOT / "web" / "api" / "_jobs.json").write_text(
+        json.dumps([[j["jobCd"], j["jobNm"], j["group"]] for j in index], ensure_ascii=False, separators=(",", ":")), "utf-8")
     size = sum(f.stat().st_size for f in OUT.glob("*.json"))
     groups = sorted({j["group"] for j in index})
     print(f"직업 {n_files}개, 과업 {n_tasks}개, 분류 {len(groups)}개, 총 {size/1e6:.2f}MB (index {(OUT/'index.json').stat().st_size/1e3:.0f}KB, 직업 파일 평균 {size/n_files/1e3:.1f}KB)")

@@ -10,7 +10,7 @@
     },
     "api/score.py": {
       "maxDuration": 30,
-      "includeFiles": "api/_score_prompt.*"
+      "includeFiles": "api/_*"
     },
     "api/context.py": {
       "maxDuration": 60,
@@ -22,6 +22,10 @@
     },
     "api/plan.py": {
       "maxDuration": 60,
+      "includeFiles": "api/_*"
+    },
+    "api/findjob.py": {
+      "maxDuration": 40,
       "includeFiles": "api/_*"
     }
   },

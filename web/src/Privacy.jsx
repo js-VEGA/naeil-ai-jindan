@@ -19,7 +19,7 @@ export default function Privacy({ appealUrl, onBack, backLabel = '홈' }) {
         <h2>한눈에 보기</h2>
         <ul>
           <li><strong>회원가입·로그인이 없습니다.</strong> 이름·연락처·생년월일을 받지 않습니다.</li>
-          <li><strong>적은 문장은 저장하지 않습니다.</strong> 내 상황·이의·직접 더한 과업은 AI 판정에만 쓰고 데이터베이스나 기록(로그)에 남기지 않습니다.</li>
+          <li><strong>적은 문장은 저장하지 않습니다.</strong> 하는 일 설명·내 상황·이의·직접 더한 과업은 AI 판정에만 쓰고 데이터베이스나 기록(로그)에 남기지 않습니다.</li>
           <li><strong>쿠키·광고·방문 분석 도구를 쓰지 않습니다.</strong></li>
           <li>고른 시간·역량·내 예상은 내 브라우저 화면에만 있고, 창을 닫으면 사라집니다.</li>
         </ul>
@@ -31,7 +31,7 @@ export default function Privacy({ appealUrl, onBack, backLabel = '홈' }) {
           <table>
             <thead><tr><th scope="col">정보</th><th scope="col">목적</th><th scope="col">보유 기간</th></tr></thead>
             <tbody>
-              <tr><td>직접 적은 문장(내 상황, 판정 이의, 직접 더한 과업)</td><td data-k="목적">AI 판정·설명 생성</td><td data-k="보유 기간">저장하지 않음. 같은 요청을 다시 보낼 때를 대비해 <b>판정 결과</b>만 서버 메모리에 최대 10분(원문은 보관하지 않고 구분용 해시값만 사용)</td></tr>
+              <tr><td>직접 적은 문장(하는 일로 직업 찾기, 내 상황, 판정 이의, 직접 더한 과업)</td><td data-k="목적">AI 판정·설명 생성</td><td data-k="보유 기간">저장하지 않음. 같은 요청을 다시 보낼 때를 대비해 <b>판정 결과</b>만 서버 메모리에 최대 10분(원문은 보관하지 않고 구분용 해시값만 사용)</td></tr>
               <tr><td>접속 IP 주소</td><td data-k="목적">과도한 호출 방지(시간당 이용 횟수 제한)</td><td data-k="보유 기간">서버 메모리에서 횟수만 세고 최대 1시간 뒤 삭제. 기록하지 않음</td></tr>
               <tr><td>접속 기록(요청 시각·주소·응답 상태 등)</td><td data-k="목적">서비스 운영·장애 확인</td><td data-k="보유 기간">호스팅 사업자(Vercel)가 자동 생성. 현재 요금제의 실행 기록은 1시간 보관</td></tr>
               <tr><td>고른 직업, 시간 비중, 역량 선택, 내 예상</td><td data-k="목적">화면 계산</td><td data-k="보유 기간">내 브라우저 안에서만 처리, 서버로 보내지 않음</td></tr>
@@ -53,7 +53,7 @@ export default function Privacy({ appealUrl, onBack, backLabel = '홈' }) {
             <thead><tr><th scope="col">맡기는 곳</th><th scope="col">하는 일</th><th scope="col">위치</th></tr></thead>
             <tbody>
               <tr><td>Vercel Inc.</td><td data-k="하는 일">웹 화면 제공, 서버 함수 실행</td><td data-k="위치">미국 등(국외)</td></tr>
-              <tr><td>엔노이아(대회 운영사무국 제공 생성형 AI 플랫폼)</td><td data-k="하는 일">적은 문장의 AI 판정. 모델은 Anthropic Claude</td><td data-k="위치">AI 모델 처리 과정에서 국외(미국 등)에서 처리될 수 있음</td></tr>
+              <tr><td>엔노이아(대회 운영사무국 제공 생성형 AI 플랫폼)</td><td data-k="하는 일">적은 문장의 AI 판정·직업 찾기. 모델은 Anthropic Claude</td><td data-k="위치">AI 모델 처리 과정에서 국외(미국 등)에서 처리될 수 있음</td></tr>
               <tr><td>Google(설문지)</td><td data-k="하는 일">공식 이의 신청. 직접 양식을 연 경우에만</td><td data-k="위치">Google 정책에 따름(국외)</td></tr>
             </tbody>
           </table>
@@ -82,7 +82,7 @@ export default function Privacy({ appealUrl, onBack, backLabel = '홈' }) {
 
       <section className="doc-sec">
         <h2>7. 생성형 AI 사용 안내</h2>
-        <p>인공지능기본법 제31조에 따라 알립니다. 과업 판정과 한 문장 근거, 내 상황 반영, 다시 판단받기, 과업–NCS 능력단위 연결, 90일 계획 초안은 생성형 AI(Anthropic Claude, 엔노이아 플랫폼)가 만듭니다. 화면에서 AI가 쓴 글에는 <span className="tag ai">AI 작성</span>을 붙입니다.</p>
+        <p>인공지능기본법 제31조에 따라 알립니다. 하는 일로 직업 찾기, 과업 판정과 한 문장 근거, 내 상황 반영, 다시 판단받기, 과업–NCS 능력단위 연결, 90일 계획 초안은 생성형 AI(Anthropic Claude, 엔노이아 플랫폼)가 만듭니다. 화면에서 AI가 쓴 글에는 <span className="tag ai">AI 작성</span>을 붙입니다.</p>
         <p>AI 판정은 틀릴 수 있습니다. 사람이 직접 판정한 100개 과업과 비교하면 78%가 같았고, AI가 노출을 더 높게 보는 편이었습니다. 3번 판정이 갈린 과업에는 ‘판단 갈림’을 표시하고, 판정마다 다시 판단받기와 공식 이의 신청을 둡니다.</p>
       </section>
 

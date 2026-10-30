@@ -187,6 +187,13 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .results button svg { color: var(--g-500); flex: none; }
 .results button:active { background: var(--g-50); }
 @media (hover: hover) { .results button:hover { background: var(--g-50); } .results button:hover .r-name { color: var(--p-600); } }
+.alias-note { display: block; margin-top: 2px; font-size: .86rem; }
+.ai-open { margin-top: 12px; }
+.aifind { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--g-200); animation: fadeUp .26s var(--ease); }
+.aifind .label { display: flex; align-items: center; gap: 6px; }
+.aifind > .fine { margin-bottom: 8px; }
+.aifind .results { max-height: none; }
+.aifind .results + .fine { margin-top: 8px; }
 .r-name { display: block; font-weight: 700; }
 .r-meta { display: block; font-size: .86rem; color: var(--g-600); }
 .how { margin-top: 40px; }
@@ -358,6 +365,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .delta strong { color: var(--p-600); }
 
 /* 내 상황 맞춤 */
+.ctx-box { scroll-margin-top: 68px; } /* 위에 붙은 탭 줄(52px)만큼 띄워서 맞춘다 */
 .hint-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .read { margin-top: 16px; display: grid; gap: 8px; }
 
