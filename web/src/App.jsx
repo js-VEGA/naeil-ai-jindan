@@ -77,7 +77,8 @@ function useCountUp(v) {
 // 화면 전환 애니메이션: 브라우저가 지원하면(View Transitions) 부드럽게 바꾸고, 아니면 그냥 바꾼다
 const withTransition = (fn) => {
   if (!document.startViewTransition || reduceMotion()) return fn()
-  document.startViewTransition(() => flushSync(fn))
+  // 연달아 누르면 앞 전환이 취소되며 AbortError 로 끝난다. 화면은 이미 바뀌었으므로 오류로 남기지 않는다
+  document.startViewTransition(() => flushSync(fn)).ready.catch(() => {})
 }
 
 export default function App() {
@@ -159,7 +160,7 @@ export default function App() {
         {page === 'method' && <Method appealUrl={APPEAL_URL} backLabel={job ? `${job.jobNm} 진단으로` : '홈'}
           onBack={() => { window.location.hash = job ? `/${job.jobCd}` : '' }} />}
         {page === 'main' && !job && <Home jobs={data?.jobs} meta={data?.meta} onPick={chooseJob} busy={loadingJob} />}
-        {job && <div hidden={page !== 'main'}><Plan key={job.jobCd} job={job} meta={data?.meta} allJobs={data?.jobs} onBack={goHome} onPickJob={chooseJob} /></div>}
+        {job && <div hidden={page !== 'main'}><Plan key={job.jobCd} job={job} allJobs={data?.jobs} onBack={goHome} onPickJob={chooseJob} /></div>}
       </main>
       {/* 꼬리말: 공공 누리집 관례대로 출처·고지·저작권만 짧게(음슴체). 서비스 설명은 첫 화면에 둔다 */}
       <footer className="foot">
@@ -274,7 +275,7 @@ function Home({ jobs, meta, onPick, busy }) {
         <div>
           <p className="notice-title">생성형 AI를 사용하는 서비스예요</p>
           <p>과업 판정과 한 문장 근거는 생성형 AI(LLM)가 썼어요. 판정 기준은 하나예요. “{meta?.rubricQuestion || '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?'}”</p>
-          <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교하면 {CHECK.agree}%가 같았고, AI가 노출을 더 높게 보는 편이었어요(사람 {CHECK.human}%, AI {CHECK.ai}%). 적어 주신 내용은 서버에 저장하지 않아요. <a href="#/method">진단 방법과 검증 결과</a></p>
+          <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교하면 {CHECK.agree}%가 같았어요. 줄일 수 있다고 본 과업은 사람 {CHECK.human}%, AI {CHECK.ai}%로 AI가 더 높게 보는 편이에요. 적어 주신 내용은 서버에 저장하지 않아요. <a href="#/method">진단 방법과 검증 결과</a></p>
         </div>
       </div>
     </section>
@@ -340,7 +341,7 @@ const TABS = [['result', '진단 결과'], ['me', '내 상황'], ['info', '직�
 
 // 탭 4개로 한 화면에 하나의 일만 보인다. 탭 안의 내용은 처음 열 때 한 번 만들고 그 뒤엔 숨기기만 해서,
 // 적던 글이나 만든 계획이 탭을 옮겨도 남는다.
-function Plan({ job, meta, allJobs, onBack, onPickJob }) {
+function Plan({ job, allJobs, onBack, onPickJob }) {
   const base = useMemo(() => job.tasks.filter(isTask), [job])
   const notTasks = job.tasks.filter((t) => !isTask(t))
   const [tab, setTab] = useState('result')
@@ -579,8 +580,7 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
             <section className="card trust">
               <h2 className="side-title">이 진단을 얼마나 믿을 수 있을까요</h2>
               <p className="trust-big"><strong>{CHECK.agree}%</strong> 사람 판정과 같았어요</p>
-              <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교했어요. AI가 노출을 더 높게 보는 편이에요(사람 {CHECK.human}%, AI {CHECK.ai}%). 그래서 줄일 수 있는 시간은 낙관적인 쪽일 수 있어요.</p>
-              <p className="fine">판정 {meta?.scorer || '생성형 AI'}</p>
+              <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교했어요. 줄일 수 있다고 본 과업이 사람 판정은 {CHECK.human}%, AI 판정은 {CHECK.ai}%였어요. 그래서 줄일 수 있는 시간은 낙관적인 쪽일 수 있어요.</p>
               <p><a className="link" href="#/method">진단 방법과 검증 결과 전체 보기</a></p>
             </section>
           </aside>
@@ -623,7 +623,7 @@ function waitTips(job) {
   const out = [{ label: '판정 기준', text: '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가? 이 질문 하나로 과업마다 판정해요.' }]
   if (f.sal) out.push({ label: '고용24 직업정보', text: `${job.jobNm}의 중간 임금은 연 ${f.sal.mid.toLocaleString('ko-KR')}만원이에요(${f.sal.year}년 조사).` })
   if (f.outlook) out.push({ label: '고용24 직업정보', text: f.outlook })
-  if (p.infoPct != null) out.push({ label: '고용24 직업정보', text: `${job.jobNm}은 정보를 다루는 활동의 중요도가 직업 중 상위 ${Math.max(1, 100 - p.infoPct)}%예요.` })
+  if (p.infoPct != null) out.push({ label: '고용24 직업정보', text: `${job.jobNm}은 정보를 다루는 활동의 중요도가 전체 직업 중 ${rankText(Math.max(1, 100 - p.infoPct))}예요.` })
   out.push({ label: '계산 방식', text: 'AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 세요(추정).' })
   if (f.certs?.length) out.push({ label: '고용24 직업정보', text: `관련 자격: ${f.certs.slice(0, 3).join(', ')}` })
   out.push({ label: '개인정보', text: '적어 주신 내 상황은 판정에만 쓰고 서버에 저장하지 않아요.' })
@@ -676,7 +676,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
         <li><i className="k-human" />사람 중심 {cnt('human')}개</li>
         <li><i className="k-free" />줄어드는 시간</li>
       </ul>
-      <p className="sum-sub">AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
+      <p className="sum-sub">비율은 하루 시간 기준이에요. AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
         {!touched && <> 과업마다 시간이 같다고 봤어요. <button className="link inline" onClick={onTune}>내 과업 고르기</button></>}</p>
     </section>
   )
@@ -741,10 +741,13 @@ function TaskList({ tasks, off, hOf, sel, onPick, filter, setFilter, drawKey, on
 
 // 일의 조건: 임금·만족도·전망(212D04), 되는 길·관련 학과·자격(212D01), 직업사전(212D50). 전망은 고용24 문장 그대로만 보인다
 const won = (n) => `${n.toLocaleString('ko-KR')}만원`
+// 전체 직업 안의 위치를 말로. '상위 83%'보다 '하위 17%'가 읽기 쉽다
+const rankText = (top) => (top <= 50 ? `상위 ${top}%` : `하위 ${Math.max(1, 100 - top)}%`)
 
-// 임금 카드: 중간값을 크게, 아래 25%~위 25% 범위를 막대 위 구간으로 보인다(212D04)
+// 임금 카드: 중간값을 크게, 아래 25%~위 25% 범위를 막대 위 구간으로 보인다(212D04). 금액·만족도만으로는 높은지 알 수 없어 전체 직업 안의 위치를 붙인다
 function Wage({ job }) {
-  const s = job.facts?.sal
+  const f = job.facts || {}
+  const s = f.sal
   if (!s) return null
   const max = Math.max(s.high * 1.15, 1)
   const at = (v) => `${(v / max) * 100}%`
@@ -752,6 +755,7 @@ function Wage({ job }) {
     <section className="card wage">
       <h2 className="side-title">중간 임금(연)</h2>
       <p className="wage-big">{won(s.mid)}</p>
+      {s.top != null && <p className="pos-sub wage-rank">전체 직업 중 {rankText(s.top)}</p>}
       <div className="range" role="img" aria-label={`아래 25% ${won(s.low)}, 중간 ${won(s.mid)}, 위 25% ${won(s.high)}`}>
         <span className="range-band" style={{ left: at(s.low), width: `calc(${at(s.high)} - ${at(s.low)})` }} />
         <span className="range-mid" style={{ left: at(s.mid) }} />
@@ -760,7 +764,8 @@ function Wage({ job }) {
         <span style={{ left: at(s.low) }}>{won(s.low)}</span>
         <span style={{ left: at(s.high) }}>{won(s.high)}</span>
       </div>
-      <p className="fine">가운데 50%가 받는 범위(아래 25%~위 25%). {s.year}년 고용24 조사.{job.facts.satis != null ? ` 직업 만족도 ${job.facts.satis}점.` : ''}</p>
+      <p className="fine">가운데 50%가 받는 범위(아래 25%~위 25%). {s.year}년 고용24 조사.</p>
+      {f.satis != null && <p className="wage-satis"><b>직업 만족도 {f.satis}점</b><span>전체 직업 중 {rankText(f.satisTop)}</span></p>}
     </section>
   )
 }
@@ -796,7 +801,7 @@ function Position({ jobs, job, compact }) {
         <text x={W / 2} y={H + 16} className="tick" textAnchor="middle">50%</text>
         <text x={W} y={H + 16} className="tick" textAnchor="end">100%</text>
       </svg>
-      <p className="fine">일반 진단 기준이에요. 높다고 일자리가 사라진다는 뜻이 아니라, AI를 활용해 바뀌는 일이 많다는 뜻이에요.</p>
+      <p className="fine">막대 높이는 직업 수, 진한 막대가 이 직업이에요. 높다고 일자리가 사라진다는 뜻이 아니라, AI를 활용해 바뀌는 일이 많다는 뜻이에요.</p>
     </section>
   )
 }
@@ -827,12 +832,26 @@ function Facts({ job }) {
   )
 }
 
-// 고용24가 본 이 직업의 모습(212D05·212D07, 직업 간 비교 0~100)
+// 받침이 있으면 '이에요', 없으면 '예요'
+const copula = (w) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 === 0 ? '예요' : '이에요' }
+
+// 직업의 특징 탭: [키, 탭 이름, 점수 이름, 고르는 기준]. 한 번에 한 묶음만 보여 줘 긴 화면이 더 길어지지 않게 한다
+const TRAITS = [
+  ['abil', '능력', '중요도', '이 일을 잘하는 데 중요한 능력 순서예요.'],
+  ['knwl', '지식', '중요도', '이 일에 중요한 지식 순서예요.'],
+  ['env', '환경', '정도', '일하면서 자주 겪는 환경 순서예요.'],
+]
+
+// 고용24가 본 이 직업의 모습(212D05·212D07). 점수만 늘어놓으면 뜻을 알 수 없어(10/30 S21 점검) 막대는 이 직업 안의 점수(5점 만점),
+// '상위 %'는 같은 항목을 전체 직업과 비교한 위치로 나눠 보이고, 항목마다 고용24 설명을 붙인다
 function ProfileStrip({ job }) {
   const p = job.profile || {}
-  const top = (n) => Math.max(1, 100 - n)
-  const list = (a) => (a || []).map((x) => `${x.name} ${x.v}`).join(', ')
-  if (!p.abil?.length && p.info == null) return null
+  const groups = TRAITS.filter(([k]) => p[k]?.length > 0)
+  const [tab, setTab] = useState('abil')
+  if (!groups.length && p.info == null) return null
+  const cur = groups.find(([k]) => k === tab) || groups[0]
+  const rows = cur ? p[cur[0]] : []
+  const best = rows.reduce((a, r) => (!a || r.top < a.top ? r : a), null)
   return (
     <section className="block" aria-labelledby="prof-h">
       <h2 id="prof-h">고용24가 본 {job.jobNm}</h2>
@@ -842,23 +861,42 @@ function ProfileStrip({ job }) {
           <div className="meters">
             <div className="meter">
               <span className="meter-name">정보를 다루는 활동</span>
-              <span className="meter-bar" aria-hidden="true"><i style={{ width: `${p.info}%` }} /></span>
-              <span className="meter-v">{p.info}<em>상위 {top(p.infoPct)}%</em></span>
+              <span className="meter-v">{rankText(Math.max(1, 100 - p.infoPct))}</span>
+              <span className="meter-bar" aria-hidden="true"><i style={{ width: `${p.infoPct}%` }} /></span>
             </div>
             <div className="meter">
               <span className="meter-name">몸·현장·대면 활동</span>
-              <span className="meter-bar gray" aria-hidden="true"><i style={{ width: `${p.phys}%` }} /></span>
-              <span className="meter-v">{p.phys}<em>상위 {top(p.physPct)}%</em></span>
+              <span className="meter-v">{rankText(Math.max(1, 100 - p.physPct))}</span>
+              <span className="meter-bar gray" aria-hidden="true"><i style={{ width: `${p.physPct}%` }} /></span>
             </div>
           </div>
+          <p className="fine">전체 직업과 비교한 위치예요. 정보 활동이 큰 직업일수록 AI로 줄일 수 있는 과업이 많은 편이었어요(461개 직업 비교).</p>
         </>
       )}
-      <dl className="dl">
-        {p.abil?.length > 0 && (<div><dt>중요한 능력</dt><dd>{list(p.abil)}</dd></div>)}
-        {p.knwl?.length > 0 && (<div><dt>중요한 지식</dt><dd>{list(p.knwl)}</dd></div>)}
-        {p.env?.length > 0 && (<div><dt>일하는 환경</dt><dd>{list(p.env)}</dd></div>)}
-      </dl>
-      <p className="fine">고용24 직업정보(직업 간 비교 0~100). 정보 활동 점수는 AI로 줄일 수 있는 과업 비율과 같은 방향이었어요(461개 직업, 상관 0.67).</p>
+      {cur && (
+        <>
+          <div className="courses-head traits-head">
+            <h3>이 직업의 특징</h3>
+            {groups.length > 1 && (
+              <div className="seg sm" role="group" aria-label="특징 종류">
+                {groups.map(([k, l]) => <button key={k} className={k === cur[0] ? 'on' : ''} aria-pressed={k === cur[0]} onClick={() => setTab(k)}>{l}</button>)}
+              </div>
+            )}
+          </div>
+          <p className="fine">{cur[3]}{best?.top <= 25 && <> 가장 두드러진 건 <b>{best.name}</b>{copula(best.name)}.</>} 막대는 이 직업 안의 점수(5점 만점), 상위 %는 같은 항목을 전체 직업과 비교한 위치예요.</p>
+          <ul className="traits">
+            {rows.map((r) => (
+              <li key={r.name}>
+                <span className="tr-name">{r.name}</span>
+                <span className="tr-top">전체 직업 중 {rankText(r.top)}</span>
+                <span className="meter-bar sm" aria-hidden="true"><i style={{ width: `${(r.s / 5) * 100}%` }} /></span>
+                <span className="tr-score">{cur[2]} <b>{r.s}</b> / 5</span>
+                <span className="tr-desc">{r.desc}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }
@@ -1392,6 +1430,8 @@ function AdjCompare({ job, onPickJob }) {
   const pc = (v) => `${Math.round((v || 0) * 100)}%`
   return (
     <div className="cmp">
+      {/* 휴대폰에서는 제목 줄이 숨는다. 점과 세로선의 뜻은 여기서, 임금은 값 앞에 이름을 붙여 알린다 */}
+      <p className="cmp-cap">점은 AI로 줄일 수 있는 과업 비율이고, 세로선은 지금 직업의 위치예요.</p>
       <div className="cmp-head" aria-hidden="true"><span>직업</span><span>AI로 줄일 수 있는 과업 비율</span><span>중간 임금(연)</span></div>
       <ul>
         {rows.map((r) => {
@@ -1403,7 +1443,7 @@ function AdjCompare({ job, onPickJob }) {
                 <i className={`cmp-dot${r.me ? ' me' : ''}`} style={{ left: pc(r.exposure) }} />
               </span>
               <span className="cmp-v">{pc(r.exposure)}</span>
-              <span className="cmp-sal">{r.sal ? won(r.sal) : '자료 없음'}</span>
+              <span className="cmp-sal"><span className="cmp-l">중간 임금(연) </span>{r.sal ? won(r.sal) : '자료 없음'}</span>
               {(r.same || r.gap) && (
                 <span className="cmp-why">
                   {r.same && <span><b>겹치는 일</b>{r.same}</span>}

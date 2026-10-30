@@ -69,6 +69,28 @@ class Data(unittest.TestCase):
         self.assertEqual(len(vals), 492)
         self.assertTrue(all(0 <= v <= 100 for v in vals))
 
+    def test_profile_traits(self):
+        # 직업 정보의 능력·지식·환경: 이 직업 안 점수(5점) 순이고, 다른 직업과의 위치(상위 %)가 함께 있어야 한다
+        for j in self.jobs:
+            for g in ("abil", "knwl", "env"):
+                rows = j["profile"].get(g, [])
+                self.assertLessEqual(len(rows), 3)
+                self.assertEqual([r["s"] for r in rows], sorted((r["s"] for r in rows), reverse=True), j["jobNm"])
+                for r in rows:
+                    self.assertTrue(0 < r["s"] <= 5, j["jobNm"])
+                    self.assertTrue(1 <= r["top"] <= 100, j["jobNm"])
+                    self.assertTrue(r["desc"], j["jobNm"])
+
+    def test_wage_and_satisfaction_rank(self):
+        with_sal = [j for j in self.jobs if j["facts"].get("sal")]
+        self.assertGreater(len(with_sal), 400)
+        for j in with_sal:
+            self.assertTrue(1 <= j["facts"]["sal"]["top"] <= 100, j["jobNm"])
+        # 만족도는 소수라 정수만 읽으면 68개만 남는다
+        vals = [j for j in self.jobs if j["facts"].get("satis") is not None]
+        self.assertEqual(len(vals), 492)
+        self.assertTrue(all(1 <= j["facts"]["satisTop"] <= 100 for j in vals))
+
     def test_ai_copy_rules(self):
         # 19_task_coach.py 문구: 금지어 없음, 해요체, 사람 몫은 항상, AI 중심·보조는 AI 몫도
         for j in self.jobs:

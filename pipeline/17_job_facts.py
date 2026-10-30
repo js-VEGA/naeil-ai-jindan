@@ -6,7 +6,8 @@
 전망 문장은 고용24가 적은 첫 문장 그대로만 싣는다.
 재직자 설문의 '감소 응답'(다소 감소 + 감소)은 기획안의 경로 안내 규칙에 쓴다(decline). 전망 문장과 방향이 다를 수 있어
 (회계사무원: 문장은 '다소 증가', 설문은 감소 응답 73%) 화면에서는 반드시 '재직자 설문'이라고 밝히고 단정하지 않는다.
-출력: data/processed/job_facts.json  {jobCd: {sal:{year,low,mid,high}, satis, outlook, way, majors[], certs[], dict:{...}}}
+임금·만족도는 숫자만으로는 높은지 낮은지 알 수 없어 492개 직업 안의 순위(상위 %)를 함께 넣는다.
+출력: data/processed/job_facts.json  {jobCd: {sal:{year,low,mid,high,top}, satis, satisTop, outlook, way, majors[], certs[], dict:{...}}}
 """
 import json
 import re
@@ -42,9 +43,10 @@ def main():
         m = re.search(r"조사년도:\s*(\d{4})년.*?하위\(25%\)\s*([\d,]+)만원.*?평균\(50%\)\s*([\d,]+)만원.*?상위\(25%\)\s*([\d,]+)만원", sal)
         if m:
             rec["sal"] = {"year": int(m[1]), "low": int(m[2].replace(",", "")), "mid": int(m[3].replace(",", "")), "high": int(m[4].replace(",", ""))}
-        sat = txt(r4, "jobSatis")
-        if sat.isdigit():
-            rec["satis"] = int(sat)
+        try:  # 값이 71.2 처럼 소수다
+            rec["satis"] = float(txt(r4, "jobSatis"))
+        except ValueError:
+            pass
         first = (r4.findtext("jobProspect") or "").strip().split("\n")[0].strip()
         if first:
             rec["outlook"] = first[:140]
@@ -67,6 +69,14 @@ def main():
                 if d:
                     rec["dict"] = d
         out[cd] = rec
+    top_of = lambda vals, v: max(1, round((sum(1 for x in vals if x > v) + 1) / len(vals) * 100))
+    mids = [v["sal"]["mid"] for v in out.values() if "sal" in v]
+    sats = [v["satis"] for v in out.values() if "satis" in v]
+    for v in out.values():
+        if "sal" in v:
+            v["sal"]["top"] = top_of(mids, v["sal"]["mid"])
+        if "satis" in v:
+            v["satisTop"] = top_of(sats, v["satis"])
     OUT.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
     n = len(out)
     print(f"직업 {n}개, 임금 {sum('sal' in v for v in out.values())}, 만족도 {sum('satis' in v for v in out.values())}, 전망 {sum('outlook' in v for v in out.values())}, "

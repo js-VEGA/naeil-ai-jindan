@@ -680,3 +680,26 @@ button.cmp-row:active { background: var(--g-50); }
 .compare .on b { color: var(--p-600); }
 .compare small { font-size: .86rem; color: var(--g-600); }
 @media (min-width: 600px) { .compare { grid-template-columns: 1fr 1fr; } }
+
+/* 직업 정보의 숫자에 뜻 붙이기: 임금·만족도 순위, 특징 탭 */
+.wage .wage-rank { margin: -8px 0 12px; }
+.wage-satis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--g-200); font-size: .94rem; }
+.wage-satis span { color: var(--g-700); }
+.meters + .fine { margin-top: 8px; }
+.traits-head { margin-top: 24px; }
+.traits { display: grid; gap: 16px; margin: 12px 0; }
+.traits li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name top' 'bar score' 'desc desc'; gap: 2px 12px; align-items: center; }
+.tr-name { grid-area: name; font-weight: 700; }
+.tr-top { grid-area: top; font-size: .86rem; font-weight: 700; color: var(--p-700); white-space: nowrap; }
+.tr-score { grid-area: score; font-size: .84rem; color: var(--g-700); white-space: nowrap; }
+.tr-score b { color: var(--g-900); }
+.traits .meter-bar.sm { grid-area: bar; max-width: none; margin: 0; }
+.tr-desc { grid-area: desc; font-size: .88rem; color: var(--g-700); }
+@media (min-width: 768px) { .cmp-l { display: none; } }
+.cmp-cap { margin-bottom: 8px; font-size: .88rem; color: var(--g-700); }
+.chk-note { display: block; margin-top: 2px; font-size: .84rem; font-weight: 400; color: var(--g-600); }
+@media (min-width: 600px) {
+  .traits { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .traits li { grid-template-areas: 'name name' 'bar score' 'desc desc' 'top top'; align-content: start; }
+  .tr-top { margin-top: 2px; }
+}

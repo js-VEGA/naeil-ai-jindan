@@ -66,6 +66,13 @@ async function run(browser, width, height, mobile) {
   must(await click('.tabs button', '직업 정보'), '직업 정보 탭 없음')
   await wait(300)
   await noOverflow('직업 정보')
+  // 직업의 특징: 숫자만 나오지 않게 항목마다 설명·5점 점수·전체 직업 중 위치가 있어야 한다
+  for (const t of ['지식', '환경', '능력']) {
+    must(await click('.traits-head button', t), `${t} 탭 없음`)
+    await wait(100)
+    must(await p.evaluate(() => { const r = [...document.querySelectorAll('.traits li')]; return r.length > 0 && r.every((l) => l.querySelector('.tr-desc').textContent && /\/ 5$/.test(l.querySelector('.tr-score').textContent) && /전체 직업 중 (상위|하위) \d+%/.test(l.querySelector('.tr-top').textContent)) }), `${t} 탭 항목 설명 없음`)
+  }
+  await noOverflow('직업의 특징')
 
   must(await click('.tabs button', '다음'), '다음 단계 탭 없음')
   await wait(300)

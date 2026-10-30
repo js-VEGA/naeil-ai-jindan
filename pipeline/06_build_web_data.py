@@ -105,7 +105,7 @@ def main():
     index.sort(key=lambda j: (j["group"], j["jobNm"]))
     meta = {
         "builtAt": datetime.now().isoformat(timespec="seconds"),
-        "scorer": f"{run_meta['modelsSeen'] and list(run_meta['modelsSeen'])[0]} (엔노이아 에이전트 v{run_meta['agentVersion']}), 루브릭 v0.2, 직업 단위 묶음 3회 최빈값, 채점일 {run_meta['at'][:10]}",
+        "scorer": f"{run_meta['modelsSeen'] and list(run_meta['modelsSeen'])[0]} (엔노이아 에이전트 v{run_meta['agentVersion']}), 판정 기준 v0.2, 3번 판정해 가장 많이 나온 값, 채점일 {run_meta['at'][:10]}",
         "rubricQuestion": "같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?",
         "source": "출처: 고용24 OpenAPI(한국고용정보원) — 직업정보 상세 '하는 일'(212D02)",
         "nJobs": n_files, "nTasks": n_tasks,
