@@ -13,7 +13,8 @@ import { aliasTerms } from './aliases.js'
 const SOURCE = '출처: 고용24 OpenAPI(한국고용정보원)'
 // 이의 신청 받을 주소(구글 폼). Vercel 환경변수 VITE_APPEAL_URL 로 바꿀 수 있다. 키가 아니라 공개 주소다.
 const APPEAL_URL = import.meta.env.VITE_APPEAL_URL || 'https://forms.gle/7PjkdKsEPyV4f6zJ8'
-const QUICK = ['회계사무원', '사회복지사', '간호사', '경리사무원', '보험모집인', '영양사', '약사', '경찰관', '웹 개발자']
+// 직업명은 index.json 과 글자까지 같아야 한다(괄호 포함). 다르면 칩이 조용히 빠진다(10/30 점검: 보험모집인·웹 개발자 2개가 빠져 있었음)
+const QUICK = ['회계사무원', '사회복지사', '간호사', '경리사무원', '보험모집인(보험설계사/FC)', '영양사', '약사', '경찰관', '웹개발자(웹 프로그래머)']
 // 시간 비중: 많이 3, 보통 2, 적게 1, 안 해요 0(시간 계산에서 빠진다)
 const WEIGHTS = [[3, '많이'], [2, '보통'], [1, '적게'], [0, '안 해요']]
 const DAY_HOURS = [6, 8, 10]
@@ -225,7 +226,7 @@ function Home({ jobs, meta, onPick, busy }) {
           <>
             <p className="sub-label">많이 찾는 직업</p>
             <div className="chips" aria-label="많이 찾는 직업">
-              {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm}</button>)}
+              {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm.replace(/\(.*\)$/, '')}</button>)}
             </div>
             {!aiOpen && <button className="link ai-open" onClick={() => setAiOpen(true)}>직업명을 모르겠어요, 하는 일로 찾기</button>}
           </>
