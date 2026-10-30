@@ -75,6 +75,8 @@ class handler(JsonHandler):
         exposed = [{"name": clean(e.get("name"), 1, 40, "방 이름"), "kind": e.get("kind") if e.get("kind") in KIND else "assist"}
                    for e in (body.get("exposed") or [])[:12] if isinstance(e, dict)]
         human = [clean(h, 1, 40, "방 이름") for h in (body.get("human") or [])[:12]]
+        if not exposed and not human:  # 과업 없이 부르면 AI 비용만 쓰는 요청이라 막는다(10/30 라이브 점검에서 발견)
+            raise Reject(400, "과업 목록이 없어요. 직업 진단 화면에서 다시 해 주세요.")
         courses = []
         for c in (body.get("courses") or [])[:8]:
             if isinstance(c, dict) and c.get("id"):
