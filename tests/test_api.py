@@ -15,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "web" / "api"))
 import _ai  # noqa: E402
 import context  # noqa: E402
+import courses  # noqa: E402
 import findjob  # noqa: E402
 import plan  # noqa: E402
 import review  # noqa: E402
@@ -137,6 +138,29 @@ class Limits(unittest.TestCase):
         self.assertEqual(c.get("k"), 1)
         c.d["k"] = (c.d["k"][0] - 700, 1)
         self.assertIsNone(c.get("k"))  # 처리방침 약속: 결과는 최대 10분
+
+
+class Courses(unittest.TestCase):
+    def test_ai_courses_come_first_without_duplicates(self):
+        def row(i):
+            return {"trprId": i, "trprDegr": "1", "title": i}
+        args = {"keyword": "", "ncs": "02020302", "size": 3, "kind": "card"}
+        fake = [{"total": 100, "courses": [row("a"), row("b"), row("c")]}, {"total": 2, "courses": [row("b"), row("x")]}]
+        with mock.patch.object(courses, "fetch", side_effect=fake):
+            r = courses.query_live(args, "k")
+        self.assertEqual([c["trprId"] for c in r["courses"]], ["b", "x", "a"])
+        self.assertEqual((r["total"], r["aiTotal"]), (100, 2))
+
+    def test_ai_query_failure_keeps_general_list(self):
+        args = {"keyword": "", "ncs": "02020302", "size": 3, "kind": "card"}
+        with mock.patch.object(courses, "fetch", side_effect=[{"total": 1, "courses": []}, RuntimeError("x")]):
+            self.assertEqual(courses.query_live(args, "k")["total"], 1)
+
+    def test_keyword_search_calls_once(self):
+        args = {"keyword": "회계", "ncs": "", "size": 3, "kind": "card"}
+        with mock.patch.object(courses, "fetch", return_value={"total": 1, "courses": []}) as f:
+            courses.query_live(args, "k")
+        self.assertEqual(f.call_count, 1)
 
 
 class Review(unittest.TestCase):

@@ -8,6 +8,7 @@ GET /api/courses  — 국민내일배움카드 훈련과정 목록(고용24 310L
   ncs      NCS 코드 (숫자 2·4·6·8자리 → 대·중·소·세분류)
   size     받을 건수 1~20 (기본 5)
   kind     card(내일배움카드 310L01, 기본) | employer(사업주훈련 311L01)
+  응답의 aiTotal: 같은 조건에서 과정명에 AI 가 든 과정 수. NCS 로 조회할 때는 그 과정을 앞에 놓는다(기획안 3.3 'AI 활용 과정부터').
   개강일 범위는 서버가 '오늘 ~ 90일 뒤'로 고정한다(조합을 줄여 캐시가 잘 맞게 하고, 임의 조회를 막는다).
 
 캐시와 실패 대비 (CLAUDE.md 절대 규칙 4)
@@ -69,15 +70,16 @@ def parse_args(qs: dict) -> dict:
     return {"keyword": keyword, "ncs": ncs, "size": int(size_s), "kind": kind}
 
 
-def query_live(args: dict, key: str) -> dict:
+def fetch(args: dict, key: str, title: str = "") -> dict:
+    """고용24를 1회 부른다. title 은 과정명 검색어(공식 파라미터 srchTraProcessNm)."""
     today = date.today()
     params = {
         "authKey": key, "returnType": "XML", "outType": "1", "pageNum": 1, "pageSize": args["size"],
         "srchTraStDt": today.strftime("%Y%m%d"), "srchTraEndDt": (today + timedelta(days=90)).strftime("%Y%m%d"),
         "sort": "ASC", "sortCol": "2",
     }
-    if args["keyword"]:
-        params["srchTraProcessNm"] = args["keyword"]
+    if title or args["keyword"]:
+        params["srchTraProcessNm"] = title or args["keyword"]
     if args["ncs"]:
         params[NCS_PARAM[len(args["ncs"])]] = args["ncs"]
     req = Request(f"{KINDS[args['kind']][0]}?{urlencode(params)}", headers={"User-Agent": "naeil-ai-jindan/0.1"})
@@ -106,6 +108,21 @@ def query_live(args: dict, key: str) -> dict:
     return {"total": total, "courses": courses[: args["size"]]}
 
 
+def query_live(args: dict, key: str) -> dict:
+    res = fetch(args, key)
+    if not args["ncs"]:
+        return res
+    # 과업에서 고른 NCS 세분류 안의 AI 과정을 앞에 놓는다. 이 조회가 실패해도 일반 목록은 그대로 보여 준다(6시간 캐시라 호출은 조건당 2회)
+    try:
+        ai = fetch(args, key, "AI")
+    except Exception as e:
+        print(f"[courses] AI 과정 조회 실패: {type(e).__name__}")
+        return res
+    seen = {(c["trprId"], c["trprDegr"]) for c in ai["courses"]}
+    merged = ai["courses"] + [c for c in res["courses"] if (c["trprId"], c["trprDegr"]) not in seen]
+    return {"total": res["total"], "aiTotal": ai["total"], "courses": merged[: args["size"]]}
+
+
 def snapshot_key(args: dict) -> str:
     return f"{args['kind']}|kw={args['keyword']}|ncs={args['ncs']}"
 
@@ -118,7 +135,7 @@ def from_snapshot(args: dict) -> dict | None:
     hit = snap.get("items", {}).get(snapshot_key(args))
     if not hit:
         return None
-    return {"total": hit.get("total", 0), "courses": hit.get("courses", [])[: args["size"]],
+    return {"total": hit.get("total", 0), "aiTotal": hit.get("aiTotal"), "courses": hit.get("courses", [])[: args["size"]],
             "snapshotAt": snap.get("savedAt", "")}
 
 

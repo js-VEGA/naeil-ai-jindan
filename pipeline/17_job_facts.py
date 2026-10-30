@@ -3,8 +3,9 @@
 
 쓰는 원자료(모두 이미 받아 둔 것): 212D04 임금·직업만족도·전망, 212D01 되는 길·관련 학과·관련 자격, 212D50 직업사전 상세(직업명이 맞는 131개 직업만),
 212L50 은 직업명 매칭(dict_match.json)으로 쓴다.
-전망은 고용24가 적은 첫 문장 그대로만 싣는다. 같은 파일의 비율 표(증가/감소 %)는 D01 요약과 숫자가 서로 달라서 쓰지 않는다
-(이유: 두 값이 어긋난 채 '감소 32%'만 보이면 직업이 줄어든다는 단정으로 읽힐 수 있다).
+전망 문장은 고용24가 적은 첫 문장 그대로만 싣는다.
+재직자 설문의 '감소 응답'(다소 감소 + 감소)은 기획안의 경로 안내 규칙에 쓴다(decline). 전망 문장과 방향이 다를 수 있어
+(회계사무원: 문장은 '다소 증가', 설문은 감소 응답 73%) 화면에서는 반드시 '재직자 설문'이라고 밝히고 단정하지 않는다.
 출력: data/processed/job_facts.json  {jobCd: {sal:{year,low,mid,high}, satis, outlook, way, majors[], certs[], dict:{...}}}
 """
 import json
@@ -47,6 +48,9 @@ def main():
         first = (r4.findtext("jobProspect") or "").strip().split("\n")[0].strip()
         if first:
             rec["outlook"] = first[:140]
+        ratio = {(p.findtext("jobProspectNm") or "").strip(): p.findtext("jobProspectRatio") for p in r4.iter() if p.find("jobProspectNm") is not None}
+        if ratio.get("감소") is not None:
+            rec["decline"] = round(float(ratio.get("다소 감소") or 0) + float(ratio["감소"]))
         if f1.exists():
             r1 = ET.parse(f1).getroot()
             way = txt(r1, "way")

@@ -53,6 +53,22 @@ class Data(unittest.TestCase):
             for a in j["adjacent"]:
                 self.assertIn(a["jobCd"], all_cd)
 
+    def test_ai_fields(self):
+        # 노출 과업 → NCS 연결: 노출 과업이 없는 직업에는 없어야 하고, 이어진 과업은 실제 그 직업의 노출 과업이어야 한다
+        n = 0
+        for j in self.jobs:
+            exposed = {t["short"] for t in j["tasks"] if t["label"] in ("E1", "E2")}
+            for f in j.get("aiFields", []):
+                n += 1
+                self.assertEqual(len(f["code"]), 8)
+                self.assertTrue(set(f["tasks"]) <= exposed, j["jobNm"])
+        self.assertGreater(n, 300)
+
+    def test_decline_is_percent(self):
+        vals = [j["facts"]["decline"] for j in self.jobs if j["facts"].get("decline") is not None]
+        self.assertEqual(len(vals), 492)
+        self.assertTrue(all(0 <= v <= 100 for v in vals))
+
     def test_ai_copy_rules(self):
         # 19_task_coach.py 문구: 금지어 없음, 해요체, 사람 몫은 항상, AI 중심·보조는 AI 몫도
         for j in self.jobs:

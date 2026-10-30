@@ -19,13 +19,15 @@ JOBS = ["회계사무원", "사회복지사", "간호사", "경리사무원", "�
 def main():
     picks = json.loads((ROOT / "data/processed/ncs_picks.json").read_text("utf-8"))
     names = {j["jobNm"]: j["jobCd"] for j in json.loads((ROOT / "data/raw/job_list.json").read_text("utf-8"))}
-    codes = sorted({c for n in JOBS if n in names for c in picks.get(names[n], [])})
+    # 노출 과업을 이은 AI 활용 분야(21_ai_course_fields.py)가 '남아서 적응'의 첫 화면이라 함께 저장한다
+    ai_fields = json.loads((ROOT / "data/processed/ai_fields.json").read_text("utf-8"))
+    codes = sorted({c for n in JOBS if n in names for c in picks.get(names[n], []) + [f["code"] for f in ai_fields.get(names[n], [])]})
     items = {}
     for c in codes:
         with urlopen(f"{BASE}?ncs={c}&size=10", timeout=30) as r:
             d = json.loads(r.read().decode("utf-8"))
         if d.get("ok") and d.get("source") == "live":
-            items[f"card|kw=|ncs={c}"] = {"total": d["total"], "courses": d["courses"]}
+            items[f"card|kw=|ncs={c}"] = {"total": d["total"], "aiTotal": d.get("aiTotal"), "courses": d["courses"]}
         time.sleep(1.2)
     out = {"savedAt": datetime.now().strftime("%Y-%m-%d"), "note": "실시간 조회 실패 시 보여 줄 저장본(대표 직업의 NCS 세분류만).", "items": items}
     (ROOT / "web/api/_snapshots/courses.json").write_text(json.dumps(out, ensure_ascii=False), "utf-8")

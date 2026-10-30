@@ -14,7 +14,7 @@ const fake = (url, body) => {
     const items = JSON.parse(body).tasks.map((t, i) => ({ id: t.id, label: i === 0 ? 'E0' : t.label, role: '', notMine: false, changed: i === 0, reason: '시험 응답이에요' }))
     return { ok: true, read: ['직원 6명'], items, verified: false }
   }
-  if (url.includes('/api/courses')) return { ok: true, source: 'live', total: 1, courses: [{ trprId: 'a', trprDegr: '1', title: '시험 과정', subTitle: '시험 기관', traStartDate: '2026-11-10', titleLink: 'https://example.com' }] }
+  if (url.includes('/api/courses')) return { ok: true, source: 'live', total: 1, aiTotal: 1, courses: [{ trprId: 'a', trprDegr: '1', title: '시험 과정', subTitle: '시험 기관', traStartDate: '2026-11-10', titleLink: 'https://example.com' }] }
   if (url.includes('/api/findjob')) return { ok: true, picks: [{ jobCd: JOB, jobNm: '회계사무원', why: '시험 응답' }], verified: false }
   return { ok: true }
 }
@@ -70,7 +70,30 @@ async function run(browser, width, height, mobile) {
   must(await click('.tabs button', '다음'), '다음 단계 탭 없음')
   await wait(300)
   must((await p.$$('.path-card')).length === 3, '경로 카드 3개가 아님')
+  // 능력단위 역량을 모두 고르면 칩이 칸에 들어간다. 긴 이름의 칩이 넘치지 않는지 본다
+  await p.evaluate(() => document.querySelectorAll('.unit-seg').forEach((s, i) => s.querySelectorAll('button')[i % 3].click()))
+  await wait(200)
+  must(await p.evaluate(() => [...document.querySelectorAll('.q-items .chip')].every((c) => c.getBoundingClientRect().right <= document.documentElement.clientWidth)), '매트릭스 칩이 화면 밖으로 넘침')
+  await noOverflow('매트릭스')
+  // 회계사무원은 노출 88%, 감소 응답 73%라 경로 규칙상 이동 검토가 앞에 온다
+  must(await p.evaluate(() => [...document.querySelectorAll('.path-list > li')].sort((a, b) => a.style.order - b.style.order)[0].textContent.includes('이동 검토')), '이동 검토가 앞에 오지 않음')
+  must(await p.evaluate(() => document.querySelector('.path-card.main')?.textContent.includes('기본 추천')), '기본 추천 표시 없음')
   await noOverflow('다음 단계')
+
+  must(await click('.path-card', '남아서 적응'), '남아서 적응 카드 없음')
+  await wait(500)
+  must(await p.$('.flow'), '과업→NCS→과정 연결 그림 없음')
+  must(await p.evaluate(() => document.querySelector('.sub:not([hidden]) .list-title')?.textContent.includes('시험 과정')), '훈련과정 목록 없음')
+  await noOverflow('남아서 적응')
+  await click('.back-btn', '처음으로')
+  await wait(200)
+
+  // 검증 결과 페이지: 잘못된 숫자보다 페이지가 깨지는 것을 잡는다
+  await p.goto(`${BASE}/#/method`, { waitUntil: 'networkidle0' })
+  await wait(300)
+  must(await p.evaluate(() => document.querySelectorAll('.doc-sec').length === 10), '검증 결과 페이지 절 수가 다름')
+  must(await p.evaluate(() => document.body.textContent.includes('212D07')), '공공데이터 표 없음')
+  await noOverflow('검증 결과')
 
   // 없는 직업 코드와 처리방침
   await p.goto(`${BASE}/#/K999999999`, { waitUntil: 'networkidle0' })

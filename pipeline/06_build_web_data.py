@@ -61,6 +61,9 @@ def main():
     # 20_adjacent_why.py 의 '겹치는 일·새로 익힐 일'
     aw_f = PROC / "adjacent_why.json"
     adj_why = json.loads(aw_f.read_text("utf-8")) if aw_f.exists() else {}
+    # 21_ai_course_fields.py 의 '노출 과업 → AI 과정이 있는 NCS 세분류'(기획안 3.3 훈련 연결)
+    af_f = PROC / "ai_fields.json"
+    ai_fields = json.loads(af_f.read_text("utf-8")) if af_f.exists() else {}
     index, n_tasks, n_files = [], 0, 0
     for cd, ts in by_job.items():
         m = jobs_meta[cd]
@@ -79,6 +82,7 @@ def main():
         used = list(dict.fromkeys(r["unit"] for r in rows if r.get("unit")))
         job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]),
                "summary": coach["jobs"].get(cd, ""),
+               "aiFields": ai_fields.get(cd, []),
                "profile": profiles.get(cd, {}),
                "facts": facts.get(cd, {}),
                # 인접 직업 비교 그래프용: 노출 비율과 중간 임금(212D04)을 함께 넣는다

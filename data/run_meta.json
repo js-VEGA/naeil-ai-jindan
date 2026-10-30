@@ -246,6 +246,48 @@
     "B": 3
    },
    "summaryFlagged": 7
+  },
+  {
+   "name": "ai_course_fields",
+   "at": "2026-10-30T21:50:17",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 5
+   },
+   "jobs": 5,
+   "errors": 0,
+   "only": "사회복지사,회계사무원,간호사,웹개발자(웹 프로그래머),번역가,초등학교 교사,요양 보호사 및 간병인,용접원",
+   "fieldsAt": "2026-10-30"
+  },
+  {
+   "name": "ai_course_fields",
+   "at": "2026-10-30T21:50:34",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 4
+   },
+   "jobs": 4,
+   "errors": 0,
+   "only": "사회복지사,회계사무원,번역가,요양 보호사 및 간병인",
+   "fieldsAt": "2026-10-30"
+  },
+  {
+   "name": "ai_course_fields",
+   "at": "2026-10-30T21:53:58",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 395
+   },
+   "jobs": 395,
+   "errors": 0,
+   "only": "",
+   "fieldsAt": "2026-10-30"
   }
  ]
 }

@@ -534,7 +534,8 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
   .mx-quad .q-title { margin-top: 0; }
 }
 .q-title { font-size: 1.12rem; font-weight: 700; margin: 32px 0 4px; }
-.quad { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 6px; margin-top: 16px; }
+/* minmax(0, 1fr): 칸 안의 긴 칩이 칸을 밀어 화면 밖으로 넘치지 않게(WebKit 360px 에서 1px 넘침 발견) */
+.quad { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 16px; }
 .q-col, .q-row { font-size: .78rem; color: var(--g-600); line-height: 1.35; text-align: center; align-self: end; padding-bottom: 4px; }
 .q-row { align-self: center; padding: 0; }
 .q-col b, .q-row b { color: var(--g-900); font-size: .86rem; }
@@ -546,10 +547,10 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .q-n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--p-600); color: #fff; font-size: .75rem; }
 .q-act { font-size: .82rem; color: var(--g-700); line-height: 1.5; }
 .q-items { display: flex; flex-wrap: wrap; gap: 6px; }
-.q-items .chip { animation: fadeUp .25s var(--ease); }
+.q-items .chip { animation: fadeUp .25s var(--ease); max-width: 100%; height: auto; min-height: 32px; padding-top: 6px; padding-bottom: 6px; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
 .q-cell .link { min-height: 32px; font-size: .86rem; justify-self: start; }
 .q-left { margin-top: 8px; }
-@media (min-width: 768px) { .quad { grid-template-columns: 64px 1fr 1fr; gap: 8px; } .q-cell { min-height: 150px; padding: 16px; } .q-act { font-size: .88rem; } }
+@media (min-width: 768px) { .quad { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; } .q-cell { min-height: 150px; padding: 16px; } .q-act { font-size: .88rem; } }
 
 /* 인접 직업 비교 */
 .cmp { margin-top: 16px; }
@@ -625,3 +626,50 @@ button.cmp-row:active { background: var(--g-50); }
 .share-out > .so-hu { border-left-color: var(--g-300); background: var(--g-50); }
 .share-out dt { font-size: .84rem; font-weight: 700; color: var(--g-700); }
 .share-out dd { font-weight: 700; line-height: 1.45; }
+
+/* 경로 앞의 두 숫자(노출 비중과 전망을 나란히, 기획안 경로 안내 규칙) */
+.path-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; max-width: 480px; }
+.path-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--g-50); }
+.path-facts dt { font-size: .84rem; font-weight: 700; color: var(--g-700); line-height: 1.4; }
+.path-facts dd { font-size: 1.4rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.paths .fine { margin-top: 4px; }
+/* 핵심 연결 그림: 노출 과업 → NCS → AI 활용 과정. 좁으면 위아래, 넓으면 가로 */
+.flow { display: grid; gap: 8px; margin: 12px 0; padding: 14px; border-radius: var(--r-xl); background: var(--p-50); border: 1px solid var(--p-200); }
+.flow li { position: relative; display: grid; gap: 1px; }
+.flow span { font-size: .8rem; font-weight: 700; color: var(--p-700); }
+.flow b { font-size: 1.06rem; line-height: 1.4; text-wrap: balance; }
+.flow li:last-child b { font-size: 1.4rem; color: var(--p-600); font-variant-numeric: tabular-nums; }
+.flow li + li { padding-top: 22px; }
+.flow li + li::before { content: '↓'; position: absolute; left: 2px; top: -2px; color: var(--p-500); font-weight: 700; }
+@media (min-width: 768px) {
+  .flow { grid-template-columns: 1.4fr 1fr 1fr; gap: 28px; align-items: center; padding: 16px 20px; }
+  .flow li + li { padding-top: 0; }
+  .flow li + li::before { content: '→'; left: -22px; top: 50%; transform: translateY(-50%); }
+}
+.list-title .badge { vertical-align: 1px; margin-right: 2px; }
+.takeaway { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font: inherit; font-size: .9rem; line-height: 1.6; color: var(--g-700); }
+
+/* 진단 방법과 검증 결과(#/method) */
+.foot-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 20px; }
+.kpis li { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--p-50); }
+.kpis b { font-size: 1.6rem; line-height: 1.2; color: var(--p-600); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.kpis span { font-size: .86rem; font-weight: 700; color: var(--g-700); }
+@media (min-width: 600px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+.method-steps { counter-reset: step; display: grid; gap: 12px; }
+.method-steps li { counter-increment: step; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; }
+.method-steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--p-600); color: #fff; font-weight: 700; font-size: .88rem; }
+.method-steps span { font-size: .96rem; color: var(--g-700); }
+.method .fine { margin-top: 8px; }
+.method .table-wrap { margin-top: 8px; }
+.method .table-wrap + .doc-list { margin-top: 12px; }
+.method .table-wrap td:first-child { width: 26%; }
+.method .table-wrap .badge { white-space: nowrap; }
+.compare { display: grid; gap: 8px; margin-top: 12px; }
+.compare > div { display: grid; gap: 2px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--g-50); }
+.compare > .on { background: var(--p-50); }
+.compare span { font-size: .88rem; font-weight: 700; color: var(--g-700); }
+.compare b { font-size: 1.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.compare .on b { color: var(--p-600); }
+.compare small { font-size: .86rem; color: var(--g-600); }
+@media (min-width: 600px) { .compare { grid-template-columns: 1fr 1fr; } }
