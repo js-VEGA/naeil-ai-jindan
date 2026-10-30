@@ -79,7 +79,9 @@ def main():
                             "sal": (facts.get(a["jobCd"], {}).get("sal") or {}).get("mid")} for a in adj.get(cd, []) if a["jobCd"] in sc_job],
                "exposure": round(float(sc_job[cd]["exposure"]), 3) if cd in sc_job else None,
                "units": [{"code": u, "name": ncs_units[u]["name"], "def": ncs_units[u]["def"][:140]} for u in used if u in ncs_units],
-               "ncs": [{"code": c, "name": ncs_name.get(c, c)} for c in picks.get(cd, [])], "tasks": rows}
+               # 고른 세분류 + 능력단위가 속한 다른 세분류(18b 가 후보를 넓혀 다른 세분류 단위가 붙을 수 있다 → 그 훈련과정도 조회되게)
+               "ncs": [{"code": c, "name": ncs_name.get(c, c)}
+                       for c in dict.fromkeys(picks.get(cd, []) + [u[:8] for u in used if u in ncs_units])], "tasks": rows}
         (OUT / f"{cd}.json").write_text(json.dumps(job, ensure_ascii=False, separators=(",", ":")), "utf-8")
         valid = [r for r in rows if r["label"] != "과업아님"]
         # e: 직업 단위 노출 과업 비율(일반 진단). '492개 직업 중 위치' 그래프에 쓴다

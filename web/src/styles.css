@@ -139,7 +139,6 @@ main.wrap { min-height: 60vh; padding-bottom: 96px; }
 .badge.away { background: var(--g-0); color: var(--g-600); border: 1px dashed var(--g-300); }
 .badge.line { border: 1px solid var(--g-300); color: var(--g-700); }
 .badge.rev { background: #FFF4D6; color: #6B4A00; }
-.badge.miss { border: 1px solid var(--p-600); color: var(--p-600); }
 .tag.ai { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--r-sm); border: 1px solid var(--p-300); color: var(--p-600); font-size: .75rem; font-weight: 700; vertical-align: 1px; }
 
 textarea, input[type='search'] { width: 100%; border: 1px solid var(--g-300); border-radius: var(--r-lg); background: var(--g-0); padding: 12px 16px; font-size: 17px; line-height: 1.55; transition: border-color .15s; }
@@ -254,6 +253,8 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .summary h2 { font-size: 1rem; font-weight: 700; color: var(--g-700); }
 .sum-big { margin-top: 8px; font-size: 1.35rem; line-height: 1.4; font-weight: 700; letter-spacing: -.02em; }
 .sum-big strong { display: block; font-size: 2.4rem; line-height: 1.2; color: var(--p-600); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sum-share { margin-top: 10px; font-size: 1.02rem; font-weight: 700; color: var(--g-900); }
+.sum-share b { color: var(--p-600); font-variant-numeric: tabular-nums; }
 .sum-sub { margin-top: 8px; font-size: .94rem; color: var(--g-700); }
 @media (min-width: 768px) { .sum-big strong { display: inline; font-size: 2.75rem; margin-right: 6px; } .sum-big { font-size: 1.6rem; } }
 .bars { margin-top: 20px; display: grid; gap: 12px; }
@@ -281,7 +282,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 /* 과업 목록 */
 .tasks { margin-top: 32px; }
 .tasks-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
-.tasks-head h2, .guess > h2 { font-size: 1.3rem; font-weight: 700; }
+.tasks-head h2 { font-size: 1.3rem; font-weight: 700; }
 .filter { margin-bottom: 8px; }
 .task-list { margin-top: 12px; display: grid; gap: 8px; }
 .task-list > li { animation: fadeUp .3s var(--ease) both; border-radius: var(--r-xl); }
@@ -310,13 +311,9 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .trust-line { margin-top: 24px; font-size: .9rem; color: var(--g-600); }
 .trust-line .link { font-size: .9rem; min-height: 0; }
 
-/* 먼저 내 예상 */
-.guess-list { margin-top: 16px; border-top: 1px solid var(--g-200); }
-.guess-list li, .wlist li { padding: 16px 0; border-bottom: 1px solid var(--g-200); display: grid; gap: 8px; }
+/* 시간 맞추기 목록 */
+.wlist li { padding: 16px 0; border-bottom: 1px solid var(--g-200); display: grid; gap: 8px; }
 .wname { font-weight: 700; }
-.guess-sum { margin: 4px 0 16px; padding: 16px; border-radius: var(--r-xl); background: var(--p-50); }
-.guess-sum strong { color: var(--p-600); font-size: 1.12rem; }
-.guess-note { margin-top: 12px; font-size: .92rem; font-weight: 700; color: var(--p-600); }
 
 /* 결과 화면 배치: 휴대폰은 한 줄, 넓은 화면은 오른쪽에 상세 칸 */
 .result-grid { display: block; }
@@ -492,7 +489,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .toast .icon-btn:active { background: rgba(255, 255, 255, .12); }
 
 /* 능력단위 × 노출(매트릭스) */
-.matrix { margin-top: 0; }
+.paths > .block:first-child { margin-top: 0; }
 .unit-list { border-top: 1px solid var(--g-200); }
 .unit-row { display: grid; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--g-200); animation: fadeUp .3s var(--ease) both; }
 .unit-name { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

@@ -347,7 +347,6 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
   const [weights, setWeights] = useState({}) // 과업 id → 0~3 (기본 2)
   const [custom, setCustom] = useState([]) // 직접 더한 과업(서버에 저장하지 않음)
   const [ctx, setCtx] = useState({ status: 'idle' }) // 내 상황 반영 결과(done 일 때 입력한 문장 text 포함)
-  const [guess, setGuess] = useState({ phase: 'off', answers: {} }) // 먼저 내 예상: off | guessing | revealed
   const [courses, setCourses] = useState([]) // 화면에 보이는 훈련과정(90일 계획에서 고르게 하려고 올려 둔다)
   const [view, setView] = useState('general') // general | mine
   const [reviews, setReviews] = useState({}) // 과업 id → 재심 결과(반영한 것만)
@@ -463,14 +462,10 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
                   <button className="btn primary" onClick={() => go('me')}>내 상황으로 다시 진단하기</button>
                 </div>
               )}
-            {guess.phase === 'guessing'
-              ? <GuessList rooms={inPlan} answers={guess.answers}
-                  onAnswer={(id, v) => setGuess((g) => ({ ...g, answers: { ...g.answers, [id]: v } }))}
-                  onReveal={() => setGuess((g) => ({ ...g, phase: 'revealed' }))} onCancel={() => setGuess({ phase: 'off', answers: {} })} />
-              : <TaskList tasks={inPlan} off={off} hOf={hOf} sel={sel} onPick={setSel} guess={guess} filter={filter} setFilter={setFilter}
-                  drawKey={`${view}-${ctx.status}-${Object.keys(reviews).length}`}
-                  onGuess={() => setGuess({ phase: 'guessing', answers: {} })} onRetryGuess={() => setGuess({ phase: 'guessing', answers: {} })}
-                  onRestore={(id) => setWeights({ ...weights, [id]: 2 })} />}
+            {/* '먼저 내 예상 해보기'는 10/30 MVP 점검에서 뺐다(기획안에 없고 결과 화면에 모드를 하나 더 만들어서) */}
+            <TaskList tasks={inPlan} off={off} hOf={hOf} sel={sel} onPick={setSel} filter={filter} setFilter={setFilter}
+              drawKey={`${view}-${ctx.status}-${Object.keys(reviews).length}`}
+              onRestore={(id) => setWeights({ ...weights, [id]: 2 })} />
             {/* 결과를 다 본 사람이 멈추지 않게 다음 행동으로 잇는다(기획안: 진단 → 역량 교차 → 훈련·이동 경로) */}
             <button className="next-cta" onClick={() => go('next')}>
               <span>
@@ -485,7 +480,7 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
             {selected && <button className="scrim" aria-label="닫기" tabIndex={-1} onClick={close} />}
             <div className="sheet">
               {selected
-                ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)} guessed={guess.phase === 'revealed' ? guess.answers[selected.id] : undefined}
+                ? <RoomDetail key={selected.id} job={job} t={selected} w={wOf(selected.id)} h={hOf(selected)}
                     setW={(w) => setWeights({ ...weights, [selected.id]: w })}
                     review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
                     onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
@@ -635,6 +630,8 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
   const hum = sum('human')
   const pct = (h) => `${hours ? (h / hours) * 100 : 0}%`
   const shown = useCountUp(freed)
+  // 기획안의 주 지표 '노출 비중' = 시간 가중으로 AI 중심·보조 과업이 차지하는 몫. 줄어드는 시간(추정 비율 1/2·1/4)과 달리 판정만으로 나온다
+  const aiPct = hours ? Math.round(((maj + asst) / hours) * 100) : 0
   if (!inPlan.length) return <div className="card summary"><p className="sum-big">남은 과업이 없어요. ‘내 상황’ 탭에서 과업 시간을 다시 골라 주세요.</p></div>
   return (
     <section className="card summary" aria-labelledby="sum-h">
@@ -645,6 +642,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
         </div>
       </div>
       <p className="sum-big"><strong>약 {fmtHours(shown)}</strong> 줄일 수 있어요</p>
+      <p className="sum-share">하루 일의 <b>{aiPct}%</b>는 AI가 거들 수 있는 일, <b>{100 - aiPct}%</b>는 사람 중심 일이에요.</p>
       <p className="sum-sub">하루 {hours}시간 중 AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 셌어요(추정).
         {!touched && <> 과업마다 시간이 같다고 보고 계산했어요. <button className="link inline" onClick={onTune}>시간 맞추기</button></>}</p>
       <div className="bars">
@@ -672,7 +670,7 @@ function Summary({ hours, setHours, inPlan, hOf, freed, touched, onTune }) {
 }
 
 // 과업 목록: 종류 배지, 이름, 시간, 근거 한 줄. 누르면 상세(휴대폰은 아래에서 올라오는 시트, PC는 오른쪽)
-function TaskList({ tasks, off, hOf, sel, onPick, guess, filter, setFilter, drawKey, onGuess, onRetryGuess, onRestore }) {
+function TaskList({ tasks, off, hOf, sel, onPick, filter, setFilter, drawKey, onRestore }) {
   const ai = tasks.filter(isExposed)
   const human = tasks.filter((t) => !isExposed(t))
   const shown = filter === 'ai' ? ai : filter === 'human' ? human : [...ai, ...human]
@@ -680,9 +678,7 @@ function TaskList({ tasks, off, hOf, sel, onPick, guess, filter, setFilter, draw
     <section className="tasks" aria-labelledby="tasks-h">
       <div className="tasks-head">
         <h2 id="tasks-h">과업별 진단</h2>
-        {guess.phase === 'off' && <button className="link" onClick={onGuess}>먼저 내 예상 해보기</button>}
       </div>
-      {guess.phase === 'revealed' && <GuessSummary rooms={tasks} answers={guess.answers} onRetry={onRetryGuess} />}
       <div className="chips filter" role="group" aria-label="과업 거르기">
         {[['all', `전체 ${tasks.length}`], ['ai', `AI로 줄일 수 있는 일 ${ai.length}`], ['human', `사람 중심 ${human.length}`]].map(([k, l]) => (
           <button key={k} className={`chip${filter === k ? ' on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
@@ -692,7 +688,6 @@ function TaskList({ tasks, off, hOf, sel, onPick, guess, filter, setFilter, draw
       <ul className="task-list">
         {shown.map((t, i) => {
           const k = kindOf(t)
-          const miss = isMiss(t, guess)
           return (
             <li key={`${drawKey}-${t.id}`} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} className={t.changed ? 'changed' : ''}>
               <button className={`task-row${sel === t.id ? ' sel' : ''}`} aria-expanded={sel === t.id} onClick={() => onPick(t.id)}>
@@ -701,7 +696,6 @@ function TaskList({ tasks, off, hOf, sel, onPick, guess, filter, setFilter, draw
                   {t.split && <span className="badge line">판단 갈림</span>}
                   {t.changed && <span className="badge rev">변경</span>}
                   {t.custom && <span className="badge line">검증 전</span>}
-                  {miss && <span className="badge miss">내 예상과 다름</span>}
                   <span className="task-h">{fmtHours(hOf(t))}</span>
                 </span>
                 <span className="task-name">{nameOf(t)}</span>
@@ -728,8 +722,6 @@ function TaskList({ tasks, off, hOf, sel, onPick, guess, filter, setFilter, draw
     </section>
   )
 }
-
-const isMiss = (t, guess) => !!guess && guess.phase === 'revealed' && guess.answers[t.id] && (guess.answers[t.id] === 'yes') !== isExposed(t)
 
 // 일의 조건: 임금·만족도·전망(212D04), 되는 길·관련 학과·자격(212D01), 직업사전(212D50). 전망은 고용24 문장 그대로만 보인다
 const won = (n) => `${n.toLocaleString('ko-KR')}만원`
@@ -855,46 +847,6 @@ function ProfileStrip({ job }) {
   )
 }
 
-// 먼저 내 예상: 과업마다 내 생각을 답하고 AI 판정을 공개한다
-function GuessList({ rooms, answers, onAnswer, onReveal, onCancel }) {
-  const n = Object.keys(answers).length
-  return (
-    <section className="tasks guess" aria-labelledby="guess-h">
-      <h2 id="guess-h">먼저 내 생각을 골라 보세요</h2>
-      <p className="desc">같은 품질을 유지하면서 이 일의 시간을 절반 넘게 줄일 수 있을까요? 답하면 AI 판정과 비교해 보여 드려요.</p>
-      <ol className="guess-list">
-        {rooms.map((t) => (
-          <li key={t.id}>
-            <p className="wname">{nameOf(t)}</p>
-            <div className="seg sm" role="group" aria-label={`${nameOf(t)} 예상`}>
-              <button className={answers[t.id] === 'yes' ? 'on' : ''} aria-pressed={answers[t.id] === 'yes'} onClick={() => onAnswer(t.id, 'yes')}>줄일 수 있어요</button>
-              <button className={answers[t.id] === 'no' ? 'on' : ''} aria-pressed={answers[t.id] === 'no'} onClick={() => onAnswer(t.id, 'no')}>어려워요</button>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="actions">
-        <button className="btn primary" disabled={n === 0} onClick={onReveal}>AI 판정과 비교하기 ({n}/{rooms.length})</button>
-        <button className="btn ghost" onClick={onCancel}>그냥 결과 보기</button>
-      </div>
-    </section>
-  )
-}
-
-function GuessSummary({ rooms, answers, onRetry }) {
-  const answered = rooms.filter((t) => answers[t.id])
-  const same = answered.filter((t) => (answers[t.id] === 'yes') === isExposed(t)).length
-  const aiHigher = answered.filter((t) => isExposed(t) && answers[t.id] === 'no').length
-  const meHigher = answered.filter((t) => !isExposed(t) && answers[t.id] === 'yes').length
-  return (
-    <div className="guess-sum" role="status">
-      <p>내 예상과 AI 판정이 같은 과업 <strong>{same}/{answered.length}</strong>개</p>
-      {answered.length - same > 0 && <p className="fine">다른 {answered.length - same}개에 ‘내 예상과 다름’을 붙였어요. AI가 더 높게 본 과업 {aiHigher}개, 내가 더 높게 본 과업 {meHigher}개.</p>}
-      <button className="link" onClick={onRetry}>다시 예상해 보기</button>
-    </div>
-  )
-}
-
 // 90일 계획 초안(AI). 훈련과정은 화면에 보이는 목록에서만 고르게 한다
 function PlanBuilder({ job, freed, courses, plan }) {
   const [st, setSt] = useState({ status: 'idle' })
@@ -961,7 +913,7 @@ function PlanBuilder({ job, freed, courses, plan }) {
 }
 
 // 과업 하나의 자세한 내용: 근거, 시간 고치기, 즉시 다시 판단(재심)과 공식 이의 신청
-function RoomDetail({ job, t, w, h, guessed, setW, review, onReview, onUndo, onClose }) {
+function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
   const [text, setText] = useState('')
   const [st, setSt] = useState({ status: 'idle' })
   const k = kindOf(t)
@@ -991,7 +943,6 @@ function RoomDetail({ job, t, w, h, guessed, setW, review, onReview, onUndo, onC
       <h2 id="detail-h" className="detail-name">{nameOf(t)}</h2>
       <p className="detail-task">{t.text}</p>
       <p className="desc">{KIND[k].explain}</p>
-      {guessed && <p className="guess-note">내 예상: {guessed === 'yes' ? '절반 넘게 줄일 수 있어요' : '줄이기 어려워요'}, AI 판정: {isExposed(t) ? '줄일 수 있음' : '줄이기 어려움'}{(guessed === 'yes') === isExposed(t) ? ' (같아요)' : ' (달랐어요)'}</p>}
       <div className="reason">
         <p className="reason-label">판정 근거 <span className="tag ai">AI 작성</span></p>
         <p>{cleanReason(t.reason)}</p>
@@ -1189,7 +1140,7 @@ function CustomTask({ job, onAdd, count }) {
   )
 }
 
-// 다음 단계: (1) 능력단위로 나눠 보기(역량×노출 매트릭스, 기획안 기능 ⑥) → (2) 경로 3개.
+// 다음 단계: (1) 경로 3개 → (2) 내 역량과 겹쳐 보기(역량×노출 매트릭스, 기획안 기능 ⑥, 선택).
 // 경로 카드를 누르면 그 경로만 한 화면으로 열린다. 기본값은 '남아서 적응'이고 추천하지 않은 경로도 함께 보여 준다(화면 규칙).
 // 한 번 연 경로는 숨기기만 해서 만든 계획이 남는다.
 function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, plan, tasks, hOf, focus, setFocus }) {
@@ -1211,8 +1162,6 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
   return (
     <>
       <div className="paths" hidden={act !== null}>
-        <CompetencyMatrix job={job} tasks={tasks} hOf={hOf}
-          onTrain={(u) => { setFocus(u); open('stay') }} onMove={() => open('move')} />
         <section className="block">
           <h2>줄어드는 시간으로 무엇을 할까요</h2>
           <p className="desc">세 가지 경로 중 기본 추천은 ‘남아서 적응’이에요. 다른 경로도 함께 보여 드려요. 고르는 건 본인이에요.</p>
@@ -1243,6 +1192,9 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
             </li>
           </ul>
         </section>
+        {/* 경로를 먼저, 역량 매트릭스는 그 아래 '선택'으로(10/30 점검: 휴대폰에서 경로 카드가 2.6화면 아래에 있었다) */}
+        <CompetencyMatrix job={job} tasks={tasks} hOf={hOf}
+          onTrain={(u) => { setFocus(u); open('stay') }} onMove={() => open('move')} />
       </div>
 
       {sub('남아서 적응', true, (
@@ -1333,7 +1285,7 @@ function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
   if (!items.length) return null
   return (
     <section className="block matrix" aria-labelledby="mx-h">
-      <h2 id="mx-h">{byUnit ? 'NCS 능력단위로 나눠 보기' : '과업별로 내 역량 점검하기'}</h2>
+      <h2 id="mx-h">{byUnit ? '내 역량과 겹쳐 보기' : '과업별로 내 역량 점검하기'} <span className="opt">선택</span></h2>
       <p className="desc">
         {byUnit
           ? <>AI가 과업 문장과 NCS 능력단위 정의를 비교해 과업 {tasks.length - loose.length}개를 능력단위 {items.length}개에 이었어요 <span className="tag ai">AI 작성</span> 막대는 그 능력단위에 쓰는 시간 중 AI로 줄일 수 있는 일의 비중이에요.</>

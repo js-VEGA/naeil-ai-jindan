@@ -21,7 +21,7 @@ export default function Privacy({ appealUrl, onBack, backLabel = '홈' }) {
           <li><strong>회원가입·로그인이 없습니다.</strong> 이름·연락처·생년월일을 받지 않습니다.</li>
           <li><strong>적은 문장은 저장하지 않습니다.</strong> 하는 일 설명·내 상황·이의·직접 더한 과업은 AI 판정에만 쓰고 데이터베이스나 기록(로그)에 남기지 않습니다.</li>
           <li><strong>쿠키·광고·방문 분석 도구를 쓰지 않습니다.</strong></li>
-          <li>고른 시간·역량·내 예상은 내 브라우저 화면에만 있고, 창을 닫으면 사라집니다.</li>
+          <li>고른 시간·역량은 내 브라우저 화면에만 있고, 창을 닫으면 사라집니다.</li>
         </ul>
       </section>
 
@@ -34,7 +34,7 @@ export default function Privacy({ appealUrl, onBack, backLabel = '홈' }) {
               <tr><td>직접 적은 문장(하는 일로 직업 찾기, 내 상황, 판정 이의, 직접 더한 과업)</td><td data-k="목적">AI 판정·설명 생성</td><td data-k="보유 기간">저장하지 않음. 같은 요청을 다시 보낼 때를 대비해 <b>판정 결과</b>만 서버 메모리에 최대 10분(원문은 보관하지 않고 구분용 해시값만 사용)</td></tr>
               <tr><td>접속 IP 주소</td><td data-k="목적">과도한 호출 방지(시간당 이용 횟수 제한)</td><td data-k="보유 기간">서버 메모리에서 횟수만 세고 최대 1시간 뒤 삭제. 기록하지 않음</td></tr>
               <tr><td>접속 기록(요청 시각·주소·응답 상태 등)</td><td data-k="목적">서비스 운영·장애 확인</td><td data-k="보유 기간">호스팅 사업자(Vercel)가 자동 생성. 현재 요금제의 실행 기록은 1시간 보관</td></tr>
-              <tr><td>고른 직업, 시간 비중, 역량 선택, 내 예상</td><td data-k="목적">화면 계산</td><td data-k="보유 기간">내 브라우저 안에서만 처리, 서버로 보내지 않음</td></tr>
+              <tr><td>고른 직업, 시간 비중, 역량 선택</td><td data-k="목적">화면 계산</td><td data-k="보유 기간">내 브라우저 안에서만 처리, 서버로 보내지 않음</td></tr>
             </tbody>
           </table>
         </div>

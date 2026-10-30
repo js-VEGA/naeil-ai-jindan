@@ -129,6 +129,23 @@
    "seconds": 10,
    "maxUnits": 40,
    "promptNote": "pipeline/18_task_ncs_map.py build_prompt (과업 문장 + 능력단위 정의 앞 90자)"
+  },
+  {
+   "name": "task_ncs_remap_weak",
+   "at": "2026-10-30T17:15:40",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 72
+   },
+   "targets": 72,
+   "callsOk": 72,
+   "callsError": 0,
+   "replaced": 36,
+   "kept": 36,
+   "maxUnits": 70,
+   "promptNote": "pipeline/18_task_ncs_map.py build_prompt, 후보만 같은 소분류·중분류로 넓힘"
   }
  ]
 }
