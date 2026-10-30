@@ -288,6 +288,18 @@
    "errors": 0,
    "only": "",
    "fieldsAt": "2026-10-30"
+  },
+  {
+   "name": "ncs_check_50",
+   "at": "2026-10-30T22:09:18",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": [
+    "anthropic/claude-sonnet-5-5"
+   ],
+   "tasks": 50,
+   "seed": 20261030
   }
  ]
 }

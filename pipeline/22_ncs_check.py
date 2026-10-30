@@ -1,0 +1,178 @@
+"""
+22_ncs_check.py — 기획안 4장의 'NCS 매칭 적합도'를 사람이 판정할 도구를 만들고, 판정 결과를 집계한다.
+
+목표(기획안): 노출 과업 50개에 붙은 상위 3개 능력단위를 사람이 판정하고 키워드 검색 상위 3개와 비교.
+              상위 1개가 적합한 비율 60% 이상, 상위 3개 중 1개 이상이 적합한 비율 90% 이상.
+방법: 노출 과업 50개를 직업이 겹치지 않게 뽑는다(시드 고정). AI 상위 3개는 18 과 같은 후보 안에서 순서대로 고르게 한다(과업당 1회 호출).
+      키워드 상위 3개는 같은 후보를 과업 문장과 겹치는 낱말 수로 줄 세운다(215L11 키워드 검색 후보를 쓰는 근사).
+      둘을 섞어 출처를 숨긴 채 보여 준다(블라인드). 정답표는 eval/ncs_check_50_key.json 에 따로 둔다.
+출력: eval/ncs_check_50.html(판정 도구), eval/ncs_check_50_key.json
+집계: 판정 도구에서 내려받은 CSV 를 eval/ncs_check_50_result.csv 로 저장한 뒤 python pipeline/22_ncs_check.py --report
+실행: python pipeline/22_ncs_check.py --yes
+"""
+import argparse
+import csv
+import json
+import random
+import re
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+import ennoia
+
+ROOT = Path(__file__).resolve().parent.parent
+PROC = ROOT / "data" / "processed"
+HTML = ROOT / "eval" / "ncs_check_50.html"
+KEY = ROOT / "eval" / "ncs_check_50_key.json"
+RESULT = ROOT / "eval" / "ncs_check_50_result.csv"
+REPORT = ROOT / "eval" / "ncs_check_50_report.md"
+SEED = 20261030
+N = 50
+
+PAGE = """<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NCS 매칭 판정</title>
+<style>
+body{font-family:'Malgun Gothic',system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px;color:#1e2124;line-height:1.55}
+.top{position:sticky;top:0;background:#fff;padding:8px 0;border-bottom:1px solid #cdd1d5;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.card{border:1px solid #cdd1d5;border-radius:12px;padding:16px;margin:16px 0}.job{font-size:.85rem;color:#58616a}.task{font-weight:700;margin:4px 0 12px}
+.u{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid #e6e8ea}.u b{display:block}.u small{color:#464c53}
+.btns{display:flex;gap:4px;flex:none}button{font:inherit;padding:6px 12px;border:1px solid #b1b8be;border-radius:6px;background:#fff;cursor:pointer}
+button.on{background:#0b50d0;border-color:#0b50d0;color:#fff}button.no.on{background:#464c53;border-color:#464c53}.save{background:#0b50d0;color:#fff;border-color:#0b50d0}
+</style></head><body>
+<h1>NCS 매칭 판정</h1>
+<p>이 일을 잘 해내는 데 그 능력단위가 직접 필요하면 <b>적합</b>, 아니면 <b>부적합</b>을 눌러 주세요. 애매하면 일부라도 직접 쓰이는지로 정해요. 후보는 섞여 있고 어디서 나왔는지는 숨겨 두었어요. 고른 내용은 이 브라우저에 자동 저장돼요.</p>
+<div class="top"><span id="n"></span><button class="save" id="dl">결과 내려받기(CSV)</button></div>
+<div id="list"></div>
+<script>
+const DATA = __DATA__;
+const KEY = 'ncs_check_50';
+let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+const total = DATA.reduce((a, d) => a + d.units.length, 0);
+const nEl = document.getElementById('n');
+const draw = () => { nEl.textContent = Object.keys(st).length + ' / ' + total; };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} draw(); };
+const list = document.getElementById('list');
+DATA.forEach((d, i) => {
+  const c = document.createElement('section'); c.className = 'card';
+  c.innerHTML = '<div class="job"></div><div class="task"></div>';
+  c.querySelector('.job').textContent = (i + 1) + '. ' + d.job;
+  c.querySelector('.task').textContent = d.task;
+  d.units.forEach((u) => {
+    const id = d.id + '|' + u.unit;
+    const r = document.createElement('div'); r.className = 'u';
+    const t = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = u.name;
+    const s = document.createElement('small'); s.textContent = u.def;
+    t.append(b, s);
+    const w = document.createElement('div'); w.className = 'btns';
+    [['1', '적합', 'yes'], ['0', '부적합', 'no']].forEach(([v, l, k]) => {
+      const x = document.createElement('button'); x.textContent = l; x.className = k + (st[id] === v ? ' on' : '');
+      x.onclick = () => { st[id] = v; w.querySelectorAll('button').forEach((y) => y.classList.remove('on')); x.classList.add('on'); save(); };
+      w.append(x);
+    });
+    r.append(t, w); c.append(r);
+  });
+  list.append(c);
+});
+draw();
+document.getElementById('dl').onclick = () => {
+  const rows = ['id,fit'].concat(Object.entries(st).map(([k, v]) => k + ',' + v));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join(String.fromCharCode(10))], { type: 'text/csv' }));
+  a.download = 'ncs_check_50_result.csv'; a.click();
+};
+</script></body></html>
+"""
+
+
+def words(s):
+    return set(re.findall(r"[가-힣A-Za-z]{2,}", s))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--yes", action="store_true")
+    ap.add_argument("--report", action="store_true")
+    a = ap.parse_args()
+    if a.report:
+        return report()
+    cands = json.loads((PROC / "ncs_candidates.json").read_text("utf-8"))
+    picks = json.loads((PROC / "ncs_picks.json").read_text("utf-8"))
+    scored = json.loads((PROC / "scored_tasks.json").read_text("utf-8"))
+    by_job = defaultdict(list)
+    for r in csv.DictReader(open(PROC / "tasks.csv", encoding="utf-8-sig")):
+        if scored.get(r["task_id"], {}).get("label") in ("E1", "E2"):
+            by_job[r["jobCd"]].append(r)
+    pool = {}
+    for cd, ts in by_job.items():
+        us = {u["unit"]: u for u in cands.get(cd, []) if u["detail"] in picks.get(cd, [])}
+        if len(us) >= 4:
+            pool[cd] = list(us.values())[:40]
+    rnd = random.Random(SEED)
+    jobs = sorted(pool)
+    rnd.shuffle(jobs)
+    sample = [(cd, rnd.choice(by_job[cd])) for cd in jobs[:N]]
+    print(f"후보가 있는 직업 {len(pool)}개, 표본 {len(sample)}개, 예상 비용 약 ${len(sample) * 0.012:.1f}(추정)")
+    if not a.yes:
+        print("호출하지 않았다. 실행하려면 --yes 를 붙인다.")
+        return
+
+    def work(item):
+        cd, t = item
+        units = pool[cd]
+        ul = "\n".join(f"- {u['unit']} {u['name']}: {u.get('def', '')[:90]}" for u in units)
+        prompt = (f"직업 '{t['jobNm']}'의 과업: {t['task']}\n\n능력단위 후보(코드 이름: 정의):\n{ul}\n\n"
+                  "이 과업을 잘 해내는 데 가장 직접 필요한 능력단위를 후보에서 순서대로 3개 고른다.\n"
+                  'JSON으로만 답한다: {"top": ["능력단위코드10자리", "...", "..."]}')
+        valid = {u["unit"] for u in units}
+        r = ennoia.chat(prompt)
+        ai = [u for u in ennoia.parse_json(r["text"]).get("top", []) if u in valid][:3]
+        tw = words(t["task"])
+        kw = sorted(units, key=lambda u: -len(tw & words(u["name"] + " " + u.get("def", ""))))[:3]
+        return {"id": t["task_id"], "job": t["jobNm"], "task": t["task"], "ai": ai, "kw": [u["unit"] for u in kw],
+                "units": {u["unit"]: {"unit": u["unit"], "name": u["name"], "def": u.get("def", "")[:120]} for u in units}, "model": r["model"]}
+
+    with ThreadPoolExecutor(6) as ex:
+        res = list(ex.map(work, sample))
+    data, key = [], {}
+    for d in res:
+        ids = list(dict.fromkeys(d["ai"] + d["kw"]))
+        rnd.shuffle(ids)
+        data.append({"id": d["id"], "job": d["job"], "task": d["task"], "units": [d["units"][u] for u in ids]})
+        key[d["id"]] = {"ai": d["ai"], "kw": d["kw"]}
+    HTML.write_text(PAGE.replace("__DATA__", json.dumps(data, ensure_ascii=False)), "utf-8")
+    KEY.write_text(json.dumps(key, ensure_ascii=False), "utf-8")
+    meta_f = ROOT / "data" / "run_meta.json"
+    meta = json.loads(meta_f.read_text("utf-8"))
+    meta["runs"].append({"name": "ncs_check_50", "at": datetime.now().isoformat(timespec="seconds"), "via": "엔노이아 에이전트 API",
+                         "agentId": ennoia.AGENT_ID, "agentVersion": ennoia.AGENT_VERSION, "modelsSeen": sorted({d["model"] for d in res}), "tasks": len(res), "seed": SEED})
+    meta_f.write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+    print(f"끝: 과업 {len(data)}개, 판정할 후보 {sum(len(d['units']) for d in data)}개 → {HTML}")
+
+
+def report():
+    key = json.loads(KEY.read_text("utf-8"))
+    fit = {}
+    for r in csv.DictReader(open(RESULT, encoding="utf-8-sig")):
+        tid, unit = r["id"].split("|")
+        fit[(tid, unit)] = r["fit"] == "1"
+
+    def rate(src, k):
+        ok = [any(fit.get((t, u)) for u in v[src][:k]) for t, v in key.items() if all((t, u) in fit for u in v[src][:k])]
+        return sum(ok), len(ok)
+
+    lines = [f"# NCS 매칭 적합도 ({datetime.now():%Y-%m-%d}, 사람 판정 {len(fit)}개)", "", "| 방법 | 상위 1개 적합 | 상위 3개 중 적합 |", "|---|---|---|"]
+    for name, src in (("AI 재정렬", "ai"), ("키워드(겹치는 낱말 수)", "kw")):
+        a1, n1 = rate(src, 1)
+        a3, n3 = rate(src, 3)
+        lines.append(f"| {name} | {a1}/{n1} ({a1 / max(n1, 1):.0%}) | {a3}/{n3} ({a3 / max(n3, 1):.0%}) |")
+    lines += ["", "목표(기획안): 상위 1개 60% 이상, 상위 3개 중 90% 이상. 판정자 1명, 블라인드(출처를 숨기고 섞음)."]
+    REPORT.write_text("\n".join(lines) + "\n", "utf-8")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
