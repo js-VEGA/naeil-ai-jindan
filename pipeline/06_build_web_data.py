@@ -55,6 +55,12 @@ def main():
     tn_f, nu_f = PROC / "task_ncs.json", PROC / "ncs_units.json"
     task_ncs = json.loads(tn_f.read_text("utf-8")) if tn_f.exists() else {}
     ncs_units = json.loads(nu_f.read_text("utf-8")) if nu_f.exists() else {}
+    # 19_task_coach.py 의 쉬운 말(직업 한 줄 요약, 과업별 짧은 근거·AI 몫·사람 몫). 없으면 화면이 원래 근거를 쓴다
+    tc_f = PROC / "task_coach.json"
+    coach = json.loads(tc_f.read_text("utf-8")) if tc_f.exists() else {"jobs": {}, "tasks": {}}
+    # 20_adjacent_why.py 의 '겹치는 일·새로 익힐 일'
+    aw_f = PROC / "adjacent_why.json"
+    adj_why = json.loads(aw_f.read_text("utf-8")) if aw_f.exists() else {}
     index, n_tasks, n_files = [], 0, 0
     for cd, ts in by_job.items():
         m = jobs_meta[cd]
@@ -66,17 +72,20 @@ def main():
             rows.append({"id": t["task_id"], "text": t["task"], "short": short.get(t["task_id"], ""), "label": s["label"], "role": s.get("role", ""),
                          "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
+            rows[-1].update(coach["tasks"].get(t["task_id"], {}))
             tn = task_ncs.get(t["task_id"])
             if tn:
                 rows[-1]["unit"], rows[-1]["fit"] = tn["unit"], tn["fit"]
         used = list(dict.fromkeys(r["unit"] for r in rows if r.get("unit")))
         job = {"jobCd": cd, "jobNm": m["jobNm"], "group": m["jobClcdNM"], "courseKeyword": course_keyword(m["jobNm"]),
+               "summary": coach["jobs"].get(cd, ""),
                "profile": profiles.get(cd, {}),
                "facts": facts.get(cd, {}),
                # 인접 직업 비교 그래프용: 노출 비율과 중간 임금(212D04)을 함께 넣는다
                "adjacent": [{"jobCd": a["jobCd"], "jobNm": jobs_meta[a["jobCd"]]["jobNm"], "source": a["source"],
                             "exposure": round(float(sc_job[a["jobCd"]]["exposure"]), 3),
-                            "sal": (facts.get(a["jobCd"], {}).get("sal") or {}).get("mid")} for a in adj.get(cd, []) if a["jobCd"] in sc_job],
+                            "sal": (facts.get(a["jobCd"], {}).get("sal") or {}).get("mid"),
+                            **adj_why.get(cd, {}).get(a["jobCd"], {})} for a in adj.get(cd, []) if a["jobCd"] in sc_job],
                "exposure": round(float(sc_job[cd]["exposure"]), 3) if cd in sc_job else None,
                "units": [{"code": u, "name": ncs_units[u]["name"], "def": ncs_units[u]["def"][:140]} for u in used if u in ncs_units],
                # 고른 세분류 + 능력단위가 속한 다른 세분류(18b 가 후보를 넓혀 다른 세분류 단위가 붙을 수 있다 → 그 훈련과정도 조회되게)

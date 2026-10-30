@@ -45,6 +45,15 @@ def clean(s, lo, hi, what):
     return s
 
 
+def plain(s, hi: int) -> str:
+    """사용자가 직접 쓰지 않아도 브라우저가 보내는 값(과정명 등)을 프롬프트에 넣기 전에 정리한다.
+    브라우저가 보낸 값은 조작될 수 있어서, 줄바꿈과 경계 표시를 없애 프롬프트 구조를 흔들지 못하게 한다. clean 과 달리 길면 거절하지 않고 자른다."""
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    while "<<<" in s or ">>>" in s:
+        s = s.replace("<<<", "").replace(">>>", "")
+    return s[:hi]
+
+
 def digest(*parts) -> str:
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
 

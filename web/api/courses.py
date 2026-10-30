@@ -98,7 +98,11 @@ def query_live(args: dict, key: str) -> dict:
     for el in root.iter():
         kids = {c.tag: (c.text or "").strip() for c in el}
         if "trprId" in kids:
-            courses.append({k: kids.get(k, "") for k in FIELDS})
+            row = {k: kids.get(k, "") for k in FIELDS}
+            # 응답의 링크는 화면에서 그대로 눌리는 주소라, http(s) 가 아닌 값(javascript: 등)은 고용24 첫 화면으로 바꾼다
+            if not re.match(r"https?://", row["titleLink"], re.I):
+                row["titleLink"] = "https://www.work24.go.kr"
+            courses.append(row)
     return {"total": total, "courses": courses[: args["size"]]}
 
 

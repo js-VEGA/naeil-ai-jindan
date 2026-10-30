@@ -146,6 +146,106 @@
    "kept": 36,
    "maxUnits": 70,
    "promptNote": "pipeline/18_task_ncs_map.py build_prompt, 후보만 같은 소분류·중분류로 넓힘"
+  },
+  {
+   "name": "task_coach",
+   "at": "2026-10-30T21:11:01",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 5
+   },
+   "promptHash": "6cf23e399ff0",
+   "jobs": 5,
+   "errors": 0,
+   "only": "회계사무원,간호사,사회복지사,용접원,요양 보호사 및 간병인,경찰관"
+  },
+  {
+   "name": "ncs_wide_pick",
+   "at": "2026-10-30T21:16:53",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 124
+   },
+   "targets": 125,
+   "errors": 1,
+   "linked": 100,
+   "droppedAllLow": 15,
+   "noMatch": 9,
+   "promptNote": "중분류 고르기 + 10_ncs_pick.py·18_task_ncs_map.py build_prompt"
+  },
+  {
+   "name": "ncs_wide_pick",
+   "at": "2026-10-30T21:18:39",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 1
+   },
+   "targets": 125,
+   "errors": 0,
+   "linked": 76,
+   "droppedAllLow": 40,
+   "noMatch": 9,
+   "promptNote": "중분류 고르기 + 10_ncs_pick.py·18_task_ncs_map.py build_prompt"
+  },
+  {
+   "name": "adjacent_why",
+   "at": "2026-10-30T21:19:23",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 4
+   },
+   "jobs": 4,
+   "errors": 0
+  },
+  {
+   "name": "adjacent_why",
+   "at": "2026-10-30T21:25:16",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 488
+   },
+   "jobs": 488,
+   "errors": 0
+  },
+  {
+   "name": "task_coach",
+   "at": "2026-10-30T21:26:48",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 487
+   },
+   "promptHash": "6cf23e399ff0",
+   "jobs": 487,
+   "errors": 0,
+   "only": ""
+  },
+  {
+   "name": "coach_review",
+   "at": "2026-10-30T21:33:00",
+   "via": "엔노이아 에이전트 API",
+   "agentId": "a50d3b7f98",
+   "agentVersion": "2",
+   "modelsSeen": {
+    "anthropic/claude-sonnet-5-5": 492
+   },
+   "jobs": 492,
+   "errors": 0,
+   "flagged": {
+    "B": 3
+   },
+   "summaryFlagged": 7
   }
  ]
 }

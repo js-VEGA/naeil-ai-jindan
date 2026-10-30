@@ -1,0 +1,31 @@
+# 올릴 때마다 시험한다. AI·고용24를 부르지 않고 비밀 값도 쓰지 않는다.
+name: 시험
+on:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 서버 함수·데이터 시험
+        run: python -m unittest discover -s tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 빌드
+        working-directory: web
+        run: npm ci && npm run build
+      - name: 화면 시험
+        working-directory: web
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          CI: 'true'
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          npx --yes wait-on@8.0.1 http://localhost:4173 --timeout 30000
+          npm run e2e

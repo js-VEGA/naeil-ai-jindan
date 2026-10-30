@@ -37,6 +37,8 @@ const shortName = (s) => {
   return t.length > 22 ? `${t.slice(0, 21)}…` : t
 }
 const nameOf = (t) => t.short || shortName(t.text)
+// 목록에 보이는 근거: 쉬운 말로 다듬은 한 문장(why). 내 상황·다시 판단으로 바뀐 과업은 그 판정의 근거를 그대로 보여 준다
+const whyOf = (t) => (t.why && !t.changed ? t.why : cleanReason(t.reason))
 // 과업의 종류: AI 중심(AI가 대부분 하고 사람은 검토) / AI 보조(사람이 하고 AI가 거듦) / 사람 중심 / 내 일 아님
 const kindOf = (t) => (t.notMine ? 'away' : !isExposed(t) ? 'human' : t.role === '보조형' ? 'assist' : 'major')
 const KIND = {
@@ -444,6 +446,8 @@ function Plan({ job, meta, allJobs, onBack, onPickJob }) {
       <div className="panel" role="tabpanel" id="panel-result" aria-labelledby="tab-result" hidden={tab !== 'result'}>
         <div className="result-grid">
           <div className="result-main">
+            {/* 직업 한 줄 요약(19_task_coach.py). 내 상황을 반영해 보는 중에는 일반 진단 기준 문장이라 숨긴다 */}
+            {job.summary && view === 'general' && <p className="job-sum">{job.summary} <span className="tag ai">AI 작성</span></p>}
             <Summary hours={hours} setHours={setHours} inPlan={inPlan} hOf={hOf} freed={freed} touched={Object.keys(weights).length > 0} onTune={() => go('me')} />
             {ctx.status === 'done'
               ? (
@@ -706,7 +710,7 @@ function TaskList({ tasks, off, hOf, sel, onPick, filter, setFilter, drawKey, on
                   <span className="task-h">{fmtHours(hOf(t))}</span>
                 </span>
                 <span className="task-name">{nameOf(t)}</span>
-                <span className="task-why">{cleanReason(t.reason)}</span>
+                <span className="task-why">{whyOf(t)}</span>
                 <span className="task-go">{Icon.chevron}</span>
               </button>
             </li>
@@ -955,6 +959,14 @@ function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
         <p>{cleanReason(t.reason)}</p>
         {t.changed && t.before && <p className="was">원래 일반 진단: {KIND[kindOf(t.before)].name}. {cleanReason(t.before.reason)}</p>}
       </div>
+      {/* 판정이 바뀐 과업에는 일반 진단 기준의 나눔이 맞지 않을 수 있어 보이지 않는다 */}
+      {t.human && !t.changed && (
+        <div className="share-out">
+          <p className="reason-label">일 나누기 <span className="tag ai">AI 작성</span></p>
+          {t.ai && <dl className="so-ai"><dt>AI에게 맡길 부분</dt><dd>{t.ai}</dd></dl>}
+          <dl className="so-hu"><dt>내가 맡을 부분</dt><dd>{t.human}</dd></dl>
+        </div>
+      )}
 
       <div className="field">
         <p className="label">이 일에 쓰는 시간{w > 0 ? `, ${fmtHours(h)}` : ''}</p>
@@ -1366,17 +1378,23 @@ function AdjCompare({ job, onPickJob }) {
               </span>
               <span className="cmp-v">{pc(r.exposure)}</span>
               <span className="cmp-sal">{r.sal ? won(r.sal) : '자료 없음'}</span>
+              {(r.same || r.gap) && (
+                <span className="cmp-why">
+                  {r.same && <span><b>겹치는 일</b>{r.same}</span>}
+                  {r.gap && <span><b>새로 익힐 일</b>{r.gap}</span>}
+                </span>
+              )}
             </>
           )
           return (
             <li key={r.jobCd} className={r.me ? 'me' : ''}>
               {r.me ? <div className="cmp-row">{body}</div>
-                : <button className="cmp-row" onClick={() => onPickJob({ jobCd: r.jobCd })} aria-label={`${r.jobNm} 진단 보기`}>{body}{Icon.chevron}</button>}
+                : <button className="cmp-row" onClick={() => onPickJob({ jobCd: r.jobCd })} aria-label={`${r.jobNm} 진단 보기${r.same ? `, 겹치는 일 ${r.same}` : ''}${r.gap ? `, 새로 익힐 일 ${r.gap}` : ''}`}>{body}{Icon.chevron}</button>}
             </li>
           )
         })}
       </ul>
-      <p className="fine">직업 단위 일반 진단 기준. 임금은 고용24 직업정보 조사값이에요. 직업을 누르면 그 직업의 과업별 진단으로 가요.</p>
+      <p className="fine">직업 단위 일반 진단 기준. 임금은 고용24 직업정보 조사값이에요. 겹치는 일과 새로 익힐 일은 두 직업의 과업을 비교해 AI가 썼어요 <span className="tag ai">AI 작성</span> 직업을 누르면 그 직업의 과업별 진단으로 가요.</p>
     </div>
   )
 }

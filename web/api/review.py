@@ -31,7 +31,7 @@ def build_prompt(job, task, label, reason, objection):
 <<<{objection}>>>
 
 JSON 한 개로만 답한다(설명·코드 울타리 없이):
-{{"label": "E0|E1|E2", "role": "대체형|보조형|해당없음", "changed": true, "reason": "다시 본 근거 두 문장 이내(120자 이내)"}}"""
+{{"label": "E0|E1|E2", "role": "대체형|보조형|해당없음", "changed": true, "reason": "다시 본 근거 두 문장 이내(120자 이내). 화면에 그대로 보이므로 해요체로 쓰고 E0·E1·E2 같은 내부 용어를 쓰지 않는다"}}"""
 
 
 class handler(JsonHandler):

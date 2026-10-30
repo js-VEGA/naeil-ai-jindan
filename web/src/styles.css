@@ -570,10 +570,13 @@ button.cmp-row:active { background: var(--g-50); }
 .cmp-v { grid-area: v; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .cmp-sal { grid-area: sal; font-size: .9rem; color: var(--g-700); font-variant-numeric: tabular-nums; }
 .cmp > .fine { margin-top: 8px; }
+.cmp-why { grid-column: 1 / -1; display: grid; gap: 2px; font-size: .9rem; color: var(--g-700); line-height: 1.5; }
+.cmp-why span { display: grid; grid-template-columns: 84px 1fr; gap: 8px; }
+.cmp-why b { font-size: .84rem; color: var(--g-600); }
 @media (min-width: 768px) {
   .cmp-head { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 48px 110px; gap: 16px; padding: 0 40px 8px 12px; font-size: .84rem; font-weight: 700; color: var(--g-600); }
   .cmp-head span:nth-child(2) { grid-column: 2 / 4; }
-  .cmp-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 48px 110px; grid-template-areas: 'name track v sal'; gap: 16px; }
+  .cmp-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) 48px 110px; grid-template-areas: 'name track v sal'; gap: 8px 16px; }
   .cmp-sal { text-align: right; }
 }
 .todo { counter-reset: todo; display: grid; gap: 12px; margin: 12px 0 16px; }
@@ -607,3 +610,18 @@ button.cmp-row:active { background: var(--g-50); }
 .job-head h1 { overflow-wrap: anywhere; }
 .link.inline { min-height: 0; font-size: inherit; }
 @media (max-width: 420px) { .tabs { gap: 0; } .tabs button { padding: 0 8px; } }
+/* 화면 오류 안내(main.jsx 의 ErrorBoundary) */
+.crash { padding-top: 48px; }
+.crash h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.35; }
+.crash .btn { margin-top: 20px; }
+
+/* 직업 한 줄 요약(결과 탭 맨 위). 카드 밖 큰 글로 첫눈에 읽히게 */
+.job-sum { margin-bottom: 16px; font-size: 1.08rem; font-weight: 700; line-height: 1.5; letter-spacing: -.01em; text-wrap: balance; }
+.job-sum .tag { font-weight: 700; letter-spacing: 0; }
+@media (min-width: 768px) { .job-sum { font-size: 1.16rem; } }
+/* 과업 상세: AI 몫과 내 몫 나눔. 좁으면 위아래, 넓어도 시트 안이라 위아래로 둔다 */
+.share-out { display: grid; gap: 8px; margin-top: 16px; }
+.share-out > dl { padding: 10px 14px; border-radius: var(--r-lg); border-left: 4px solid var(--p-500); background: var(--p-50); }
+.share-out > .so-hu { border-left-color: var(--g-300); background: var(--g-50); }
+.share-out dt { font-size: .84rem; font-weight: 700; color: var(--g-700); }
+.share-out dd { font-weight: 700; line-height: 1.45; }

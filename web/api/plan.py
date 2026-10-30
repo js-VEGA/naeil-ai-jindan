@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ai import JsonHandler, Limiter, Reject, TTLCache, ask, clean, digest  # noqa: E402
+from _ai import ask, clean, digest, JsonHandler, Limiter, plain, Reject, TTLCache  # noqa: E402
 
 limiter = Limiter(per_hour=10, daily=200)
 _cache = TTLCache(ttl=600, max_items=200)
@@ -80,7 +80,7 @@ class handler(JsonHandler):
         courses = []
         for c in (body.get("courses") or [])[:8]:
             if isinstance(c, dict) and c.get("id"):
-                courses.append({"id": str(c["id"])[:40], "title": str(c.get("title", ""))[:80], "org": str(c.get("org", ""))[:30], "start": str(c.get("start", ""))[:10]})
+                courses.append({"id": plain(c["id"], 40), "title": plain(c.get("title"), 80), "org": plain(c.get("org"), 30), "start": plain(c.get("start"), 10)})
         adjacent = [{"name": clean(a.get("name"), 1, 40, "직업"), "exposure": _share(a.get("exposure"))} for a in (body.get("adjacent") or [])[:3] if isinstance(a, dict)]
         key = digest(job, context, str(freed), *[e["name"] for e in exposed], *human, *[c["id"] for c in courses])
         hit = _cache.get(key)

@@ -1,0 +1,23 @@
+# 심사가 끝나는 11/19 까지 서비스가 살아 있는지 6시간마다 확인한다. 실패하면 GitHub 가 저장소 주인에게 메일을 보낸다.
+# AI·고용24를 부르지 않는 주소만 본다: 정적 파일과, 잘못된 요청에 400 을 주는지(서버 함수가 살아 있는지)만 확인한다.
+name: 서비스 확인
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 확인
+        run: |
+          [ "$(date -u +%Y%m%d)" -gt 20261120 ] && { echo '심사 기간이 끝나 확인하지 않음'; exit 0; }
+          SITE=https://naeil-ai-jindan.vercel.app
+          test "$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 $SITE/)" = 200
+          curl -sf --max-time 20 $SITE/data/jobs/index.json | grep -q K000007487
+          curl -sf --max-time 20 $SITE/data/jobs/K000007487.json | grep -q tasks
+          for f in context review plan findjob score; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST -H 'Content-Type: application/json' -d '{}' $SITE/api/$f)
+            echo "$f $code"; test "$code" = 400
+          done

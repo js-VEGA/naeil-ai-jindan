@@ -1,0 +1,95 @@
+// 화면 시험: 실제 브라우저로 주요 흐름을 휴대폰·PC 크기에서 따라가며 오류·가로 넘침을 찾는다.
+// 왜: 서버 함수 시험은 화면이 깨지는 것을 못 잡는다. AI·고용24 호출은 가짜 응답으로 바꿔 비용과 트래픽을 쓰지 않는다.
+// 실행(web 폴더): npm run build, npx vite preview --port 4173 를 띄운 뒤 npm run e2e
+// 브라우저 경로가 다르면 CHROME_PATH 환경변수로 알려 준다.
+import puppeteer from 'puppeteer-core'
+
+const BASE = process.env.BASE_URL || 'http://localhost:4173'
+const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+const JOB = 'K000007487' // 회계사무원
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+const fake = (url, body) => {
+  if (url.includes('/api/context')) {
+    const items = JSON.parse(body).tasks.map((t, i) => ({ id: t.id, label: i === 0 ? 'E0' : t.label, role: '', notMine: false, changed: i === 0, reason: '시험 응답이에요' }))
+    return { ok: true, read: ['직원 6명'], items, verified: false }
+  }
+  if (url.includes('/api/courses')) return { ok: true, source: 'live', total: 1, courses: [{ trprId: 'a', trprDegr: '1', title: '시험 과정', subTitle: '시험 기관', traStartDate: '2026-11-10', titleLink: 'https://example.com' }] }
+  if (url.includes('/api/findjob')) return { ok: true, picks: [{ jobCd: JOB, jobNm: '회계사무원', why: '시험 응답' }], verified: false }
+  return { ok: true }
+}
+
+async function run(browser, width, height, mobile) {
+  const name = `${width}px`
+  const p = await browser.newPage()
+  await p.setViewport({ width, height, isMobile: mobile, hasTouch: mobile })
+  const errs = []
+  p.on('pageerror', (e) => errs.push(`page: ${e.message.slice(0, 120)}`))
+  p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 120)}`) })
+  await p.setRequestInterception(true)
+  p.on('request', (rq) => (rq.url().includes('/api/')
+    ? rq.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(fake(rq.url(), rq.postData())) })
+    : rq.continue()))
+  const fails = []
+  const must = (ok, what) => { if (!ok) fails.push(`${name}: ${what}`) }
+  const click = (s, t) => p.evaluate((a, b) => { const e = [...document.querySelectorAll(a)].find((x) => x.textContent.includes(b)); e?.click(); return !!e }, s, t)
+  const noOverflow = async (what) => must(await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${what} 가로 넘침`)
+
+  await p.goto(BASE, { waitUntil: 'networkidle0' })
+  must(await p.$('input[type="search"]'), '검색창 없음')
+  await p.type('input[type="search"]', '선생님')
+  await wait(200)
+  must((await p.$$('.results li')).length > 0, '동의어 검색 결과 없음')
+  await noOverflow('첫 화면')
+
+  await p.goto(`${BASE}/#/${JOB}`, { waitUntil: 'networkidle0' })
+  await wait(500)
+  must((await p.$$('.task-row')).length > 0, '과업 목록 없음')
+  must((await p.$$('.sum-share dd')).length === 2, '노출 비중 두 칸 없음')
+  must(await p.evaluate(() => document.querySelector('.foot')?.textContent.includes('출처')), '출처 꼬리말 없음')
+  await noOverflow('진단 결과')
+
+  await click('.task-row', '')
+  await wait(400)
+  must(await p.$('.detail'), '과업 상세 안 열림')
+  must(await p.evaluate(() => document.querySelector('.detail')?.textContent.includes('공식 이의 신청')), '이의 신청 없음')
+  await p.keyboard.press('Escape')
+  await wait(300)
+
+  must(await click('.tabs button', '내 상황'), '내 상황 탭 없음')
+  await wait(200)
+  await p.type('textarea', '직원 6명 세무회계 사무소예요')
+  must(await click('.block-btn', '다시 진단'), '다시 진단 버튼 없음')
+  await wait(1500)
+  must((await p.$$('.task-row .badge.rev')).length > 0, '내 상황 반영 뒤 변경 표시 없음')
+
+  must(await click('.tabs button', '직업 정보'), '직업 정보 탭 없음')
+  await wait(300)
+  await noOverflow('직업 정보')
+
+  must(await click('.tabs button', '다음'), '다음 단계 탭 없음')
+  await wait(300)
+  must((await p.$$('.path-card')).length === 3, '경로 카드 3개가 아님')
+  await noOverflow('다음 단계')
+
+  // 없는 직업 코드와 처리방침
+  await p.goto(`${BASE}/#/K999999999`, { waitUntil: 'networkidle0' })
+  await wait(300)
+  must(await p.evaluate(() => /불러오지 못했어요/.test(document.body.textContent)), '없는 직업 안내 없음')
+  errs.splice(0, errs.length, ...errs.filter((e) => !e.includes('404'))) // 위에서 일부러 만든 404 는 오류가 아니다
+  await p.goto(`${BASE}/#/privacy`, { waitUntil: 'networkidle0' })
+  await wait(300)
+  must(await p.evaluate(() => document.body.textContent.includes('개인정보 처리방침')), '처리방침 없음')
+  await noOverflow('처리방침')
+
+  errs.forEach((e) => fails.push(`${name}: ${e}`))
+  await p.close()
+  return fails
+}
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: process.env.CI ? ['--no-sandbox'] : [] })
+const fails = [...await run(browser, 360, 720, true), ...await run(browser, 1440, 900, false)]
+await browser.close()
+fails.forEach((f) => console.log('실패', f))
+console.log(fails.length ? `실패 ${fails.length}건` : '화면 시험 통과(360px, 1440px)')
+process.exit(fails.length ? 1 : 0)
