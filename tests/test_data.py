@@ -81,6 +81,28 @@ class Data(unittest.TestCase):
                     self.assertTrue(1 <= r["top"] <= 100, j["jobNm"])
                     self.assertTrue(r["desc"], j["jobNm"])
 
+    def test_speech_level(self):
+        # 화면 문구는 해요체다. 고용24 문장도 끝말을 바꿔 내보낸다. 과업 원문(text)은 판정 대상이라 제외한다
+        plain = re.compile(r"(다|니다)\.?$")
+        for j in self.jobs:
+            for k in ("outlook", "way"):
+                v = j["facts"].get(k)
+                if v:
+                    self.assertTrue(v.endswith("요."), f"{j['jobNm']}: {v[-30:]}")
+            for g in ("abil", "knwl", "env"):
+                for r in j["profile"].get(g, []):
+                    self.assertIsNone(plain.search(r["desc"]), r["desc"])
+            for t in j["tasks"]:
+                self.assertIsNone(plain.search(t["reason"]), t["id"])
+
+    def test_outlook_is_a_whole_sentence(self):
+        # 긴 문단을 글자 수로 자르면 문장 중간에서 끊긴다
+        vals = [j["facts"]["outlook"] for j in self.jobs if j["facts"].get("outlook")]
+        self.assertEqual(len(vals), 454)
+        for v in vals:
+            self.assertRegex(v, r"(전망|고용|일자리|수|종사자).*요\.$")
+            self.assertNotIn("<", v)
+
     def test_wage_and_satisfaction_rank(self):
         with_sal = [j for j in self.jobs if j["facts"].get("sal")]
         self.assertGreater(len(with_sal), 400)

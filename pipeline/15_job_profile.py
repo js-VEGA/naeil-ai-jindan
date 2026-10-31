@@ -17,6 +17,8 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from haeyo import to_haeyo
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 rule = json.loads((ROOT / "seed/pilot/baseline_rule.json").read_text("utf-8"))
@@ -85,7 +87,7 @@ def main():
     for cd, groups in raw.items():
         for g, rows in groups.items():
             rows.sort(key=lambda x: (-x[1], -x[2]))
-            out[cd][g] = [{"name": re.sub(r"\(.*?\)$", "", name).strip(), "s": s, "desc": desc,
+            out[cd][g] = [{"name": re.sub(r"\(.*?\)$", "", name).strip(), "s": s, "desc": to_haeyo(desc),
                            "top": max(1, round((sum(1 for x in spread[(g, name)] if x > between) + 1) / len(spread[(g, name)]) * 100))}
                           for name, s, between, desc in rows[:N_TRAITS]]
     iv, pv = list(infos.values()), list(physs.values())

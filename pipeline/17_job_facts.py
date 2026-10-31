@@ -3,7 +3,8 @@
 
 쓰는 원자료(모두 이미 받아 둔 것): 212D04 임금·직업만족도·전망, 212D01 되는 길·관련 학과·관련 자격, 212D50 직업사전 상세(직업명이 맞는 131개 직업만),
 212L50 은 직업명 매칭(dict_match.json)으로 쓴다.
-전망 문장은 고용24가 적은 첫 문장 그대로만 싣는다.
+전망은 고용24 문단의 첫 문장(결론)만 싣는다. 문단은 길고 옛 통계가 섞여 있어 예전처럼 140자로 자르면 문장 중간에서 끊겼다(454개 중 334개).
+전망·되는 길은 끝말만 해요체로 바꾼다(haeyo.py). 뜻은 그대로다. 화면이 '고용24 문장을 말투만 옮겼다'고 밝힌다.
 재직자 설문의 '감소 응답'(다소 감소 + 감소)은 기획안의 경로 안내 규칙에 쓴다(decline). 전망 문장과 방향이 다를 수 있어
 (회계사무원: 문장은 '다소 증가', 설문은 감소 응답 73%) 화면에서는 반드시 '재직자 설문'이라고 밝히고 단정하지 않는다.
 임금·만족도는 숫자만으로는 높은지 낮은지 알 수 없어 492개 직업 안의 순위(상위 %)를 함께 넣는다.
@@ -14,9 +15,20 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from haeyo import first_sentence, to_haeyo
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "processed" / "job_facts.json"
+# 고용24 원문의 명백한 글자 오류. 뜻을 바꾸지 않는 것만 적는다
+TYPOS = {"사회복지가사 되기": "사회복지사가 되기", "(제관기조작원)의 다소 감소할": "(제관기조작원)의 고용은 다소 감소할"}
+
+
+def tidy(s):
+    s = re.sub(r"^<[^>]*>\s*", "", s)  # '<에너지시험원> 향후 5년간…' 처럼 앞에 붙은 표시
+    for a, b in TYPOS.items():
+        s = s.replace(a, b)
+    return to_haeyo(s)
 
 
 def txt(r, tag):
@@ -47,9 +59,9 @@ def main():
             rec["satis"] = float(txt(r4, "jobSatis"))
         except ValueError:
             pass
-        first = (r4.findtext("jobProspect") or "").strip().split("\n")[0].strip()
+        first = first_sentence(r4.findtext("jobProspect") or "")
         if first:
-            rec["outlook"] = first[:140]
+            rec["outlook"] = tidy(first)
         ratio = {(p.findtext("jobProspectNm") or "").strip(): p.findtext("jobProspectRatio") for p in r4.iter() if p.find("jobProspectNm") is not None}
         if ratio.get("감소") is not None:
             rec["decline"] = round(float(ratio.get("다소 감소") or 0) + float(ratio["감소"]))
@@ -57,7 +69,7 @@ def main():
             r1 = ET.parse(f1).getroot()
             way = txt(r1, "way")
             if way:
-                rec["way"] = sentences(way, 1)[:200]
+                rec["way"] = tidy(sentences(way, 1))
             rec["majors"] = [x.findtext("majorNm").strip() for x in r1.iter("relMajorList") if x.findtext("majorNm")][:6]
             rec["certs"] = [re.sub(r"\s*[（(]국가.*?[)）]\s*$", "", x.findtext("certNm").strip()) for x in r1.iter("relCertList") if x.findtext("certNm")][:6]
         for e in match.get(cd, [])[:1]:

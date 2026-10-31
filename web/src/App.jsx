@@ -32,6 +32,8 @@ const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 const JOSA = { 이: '가', 은: '는', 을: '를', 과: '와', 가: '가', 는: '는', 를: '를', 와: '와' }
 const cleanReason = (s) => (s || '').replace(/\bE0\b/g, '사람 중심').replace(/\bE1\b/g, 'AI 단독').replace(/\bE2\b/g, 'AI+도구')
   .replace(/LLM([이은을과가는를와])?/g, (_, j) => `생성형 AI${j ? JOSA[j] : ''}`)
+// 이름 뒤 조사를 고르려고 받침을 본다. '일반행정공무원(조세, 관세 제외)'처럼 괄호로 끝나면 괄호 앞 글자로 읽는다
+const hasBatchim = (w) => { const c = w.replace(/\([^)]*\)$/, '').trim().slice(-1).charCodeAt(0) - 0xAC00; return !(c >= 0 && c < 11172 && c % 28 === 0) }
 // 과업 이름: 과업 문장의 첫 마디(쉼표·'하고' 앞)만. 전체 문장은 과업을 누르면 보인다
 const shortName = (s) => {
   const t = (s || '').replace(/^\[[^\]]*\]\s*/, '').split(/[,，]|하고 |하며 |하여 /)[0].replace(/[.。]$/, '').trim()
@@ -623,9 +625,9 @@ function waitTips(job) {
   const out = [{ label: '판정 기준', text: '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가? 이 질문 하나로 과업마다 판정해요.' }]
   if (f.sal) out.push({ label: '고용24 직업정보', text: `${job.jobNm}의 중간 임금은 연 ${f.sal.mid.toLocaleString('ko-KR')}만원이에요(${f.sal.year}년 조사).` })
   if (f.outlook) out.push({ label: '고용24 직업정보', text: f.outlook })
-  if (p.infoPct != null) out.push({ label: '고용24 직업정보', text: `${job.jobNm}은 정보를 다루는 활동의 중요도가 전체 직업 중 ${rankText(Math.max(1, 100 - p.infoPct))}예요.` })
-  out.push({ label: '계산 방식', text: 'AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 세요(추정).' })
-  if (f.certs?.length) out.push({ label: '고용24 직업정보', text: `관련 자격: ${f.certs.slice(0, 3).join(', ')}` })
+  if (p.infoPct != null) out.push({ label: '고용24 직업정보', text: `${job.jobNm}${hasBatchim(job.jobNm) ? '은' : '는'} 정보를 다루는 활동의 중요도가 전체 직업 중 ${rankText(Math.max(1, 100 - p.infoPct))}예요.` })
+  out.push({ label: '계산 방식', text: 'AI 중심 과업은 시간의 절반, AI 보조 과업은 4분의 1을 줄어드는 시간으로 계산해요(추정).' })
+  if (f.certs?.length) out.push({ label: '고용24 직업정보', text: `관련 자격에는 ${f.certs.slice(0, 3).join(', ')} 등이 있어요.` })
   out.push({ label: '개인정보', text: '적어 주신 내 상황은 판정에만 쓰고 서버에 저장하지 않아요.' })
   return out
 }
@@ -739,7 +741,7 @@ function TaskList({ tasks, off, hOf, sel, onPick, filter, setFilter, drawKey, on
   )
 }
 
-// 일의 조건: 임금·만족도·전망(212D04), 되는 길·관련 학과·자격(212D01), 직업사전(212D50). 전망은 고용24 문장 그대로만 보인다
+// 일의 조건: 임금·만족도·전망(212D04), 되는 길·관련 학과·자격(212D01), 직업사전(212D50). 전망은 고용24 문단의 첫 문장을 말투만 바꿔 보인다(17_job_facts.py)
 const won = (n) => `${n.toLocaleString('ko-KR')}만원`
 // 전체 직업 안의 위치를 말로. '상위 83%'보다 '하위 17%'가 읽기 쉽다
 const rankText = (top) => (top <= 50 ? `상위 ${top}%` : `하위 ${Math.max(1, 100 - top)}%`)
@@ -791,7 +793,7 @@ function Position({ jobs, job, compact }) {
       <p className="pos-big"><strong>{Math.round(me * 100)}%</strong> AI로 줄일 수 있는 과업 비율</p>
       <p className="pos-sub">{list.length}개 직업 중 높은 쪽 {top}%{me < 0.5 ? ', 사람 몫 과업이 더 많은 직업이에요' : ''}</p>
       <svg className="hist" viewBox={`0 0 ${W} ${H + 20}`} role="img"
-        aria-label={`${list.length}개 직업의 분포. ${job.jobNm}은 ${mine * 10}~${mine * 10 + 10}% 구간이고, 이 구간에 ${bins[mine]}개 직업이 있어요.`}>
+        aria-label={`${list.length}개 직업의 분포. ${job.jobNm}${hasBatchim(job.jobNm) ? '은' : '는'} ${mine * 10}~${mine * 10 + 10}% 구간이고, 이 구간에 ${bins[mine]}개 직업이 있어요.`}>
         {bins.map((n, i) => {
           const h = peak ? Math.max(2, (n / peak) * H) : 0
           return <rect key={i} x={i * bw + 2} y={H - h} width={bw - 4} height={h} rx="3" className={i === mine ? 'on' : ''} />
@@ -815,7 +817,7 @@ function Facts({ job }) {
       {f.outlook && (
         <div className="quote">
           <p>{f.outlook}</p>
-          <p className="fine">고용24 직업정보의 문장이에요. 이 서비스의 예측이 아니고, 일의 변화는 과업별 진단과 함께 봐 주세요.</p>
+          <p className="fine">고용24 직업정보의 전망을 말투만 바꿔 옮겼어요. 이 서비스의 예측이 아니고, 일의 변화는 과업별 진단과 함께 봐 주세요.</p>
         </div>
       )}
       {(f.way || f.dict || f.majors?.length > 0) && (
@@ -832,8 +834,7 @@ function Facts({ job }) {
   )
 }
 
-// 받침이 있으면 '이에요', 없으면 '예요'
-const copula = (w) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return c >= 0 && c < 11172 && c % 28 === 0 ? '예요' : '이에요' }
+const copula = (w) => (hasBatchim(w) ? '이에요' : '예요')
 
 // 직업의 특징 탭: [키, 탭 이름, 점수 이름, 고르는 기준]. 한 번에 한 묶음만 보여 줘 긴 화면이 더 길어지지 않게 한다
 const TRAITS = [
@@ -995,7 +996,7 @@ function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
         <button className="icon-btn" onClick={onClose} aria-label="닫기">{Icon.close}</button>
       </div>
       <h2 id="detail-h" className="detail-name">{nameOf(t)}</h2>
-      <p className="detail-task">{t.text}</p>
+      <p className="detail-task">{t.text}{!t.custom && <small>고용24 원문</small>}</p>
       <p className="desc">{KIND[k].explain}</p>
       <div className="reason">
         <p className="reason-label">판정 근거 <span className="tag ai">AI 작성</span></p>
@@ -1137,7 +1138,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone, tips, onPeek }) {
   return (
     <section className="block ctx-box" aria-labelledby="ctx-h" ref={boxRef}>
       <h2 id="ctx-h">내 상황으로 다시 진단해요</h2>
-      <p className="desc">같은 {job.jobNm}이라도 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요(<a href="#/privacy">개인정보 처리방침</a>).</p>
+      <p className="desc">같은 {job.jobNm}{hasBatchim(job.jobNm) ? '이라도' : '라도'} 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요(<a href="#/privacy">개인정보 처리방침</a>).</p>
       {ctx.status === 'loading' && (
         <WaitScreen title={`과업 ${base.length}개를 내 상황에 맞춰 다시 보고 있어요`} hint="보통 10~20초" items={base.map(nameOf)} tips={tips}
           quote={text.trim()}
@@ -1561,7 +1562,7 @@ function TakeAway({ job, tasks, aiShare, freedText }) {
     `AI가 거드는 과업: ${tasks.filter(isExposed).map(nameOf).join(', ') || '없음'}`,
     `사람 중심 과업: ${tasks.filter((t) => !isExposed(t)).map(nameOf).join(', ') || '없음'}`,
     units.length ? `NCS 능력단위: ${units.map((u) => `${u.name}(${u.code})`).join(', ')}` : '',
-    '출처: 고용24 OpenAPI(한국고용정보원). 생성형 AI 판정이며 직업의 미래를 예측하지 않습니다.',
+    '출처: 고용24 OpenAPI(한국고용정보원). 생성형 AI 판정이고 직업의 미래를 예측하지 않아요.',
   ].filter(Boolean).join('\n')
   const copy = async () => {
     try {

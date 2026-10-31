@@ -14,6 +14,8 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+from haeyo import all_sentences
+
 ROOT = Path(__file__).resolve().parent.parent
 PROC = ROOT / "data" / "processed"
 OUT = ROOT / "web" / "public" / "data" / "jobs"
@@ -73,7 +75,8 @@ def main():
             if s is None:
                 raise SystemExit(f"채점 결과 없음: {t['task_id']} → python pipeline/05_aggregate.py 다시 실행")
             rows.append({"id": t["task_id"], "text": t["task"], "short": short.get(t["task_id"], ""), "label": s["label"], "role": s.get("role", ""),
-                         "confidence": s.get("confidence", ""), "reason": s.get("reason", ""),
+                         # 근거는 AI가 해라체·메모체로 쓴 것이라 화면 말투에 맞춰 끝말만 바꾼다(채점 결과 원본은 그대로 둔다)
+                         "confidence": s.get("confidence", ""), "reason": all_sentences(s.get("reason", "")),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})
             rows[-1].update(coach["tasks"].get(t["task_id"], {}))
             tn = task_ncs.get(t["task_id"])

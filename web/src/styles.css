@@ -686,6 +686,7 @@ button.cmp-row:active { background: var(--g-50); }
 .wage-satis { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--g-200); font-size: .94rem; }
 .wage-satis span { color: var(--g-700); }
 .meters + .fine { margin-top: 8px; }
+.detail-task small { display: block; margin-top: 2px; font-size: .8rem; color: var(--g-600); }
 .traits-head { margin-top: 24px; }
 .traits { display: grid; gap: 16px; margin: 12px 0; }
 .traits li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name top' 'bar score' 'desc desc'; gap: 2px 12px; align-items: center; }
