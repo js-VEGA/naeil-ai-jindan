@@ -12,7 +12,7 @@ const STATE = {
 const CHECKS = [
   ['사람 판정과의 일치', '새 표본 100과업, 노출 여부 κ 0.6 이상', 'κ 0.51, 일치율 78%', 'no', 'AI와 사람이 같은 답을 낸 정도. κ는 우연히 맞을 몫을 뺀 값으로 1이면 완전 일치예요.'],
   ['반복 안정성', '3회 모두 같은 과업 80% 이상', '94.0% (전체 3,689과업, 노출 여부)', 'ok', '같은 과업을 3번 판정했을 때 답이 모두 같은 비율.'],
-  ['공식 기준선 전수 비교', '461개 직업 Spearman ρ 0.4 이상', 'ρ 0.67 (95% 신뢰구간 0.61~0.71)', 'ok', 'AI 판정과 고용24 공식 점수가 매긴 직업 순서가 닮은 정도. ρ는 1이면 순서가 같아요.'],
+  ['공식 기준선 전수 비교', '461개 직업 Spearman ρ\u00a00.4\u00a0이상', 'ρ 0.67 (95% 신뢰구간 0.61~0.71)', 'ok', 'AI 판정과 고용24 공식 점수가 매긴 직업 순서가 닮은 정도. ρ는 1이면 순서가 같아요.'],
   ['NCS 매칭 적합도', '상위 1개 적합 60%, 상위 3개 중 적합 90% 이상', '1차 판정은 무효: 후보 230개 중 228개가 적합으로 나와 방법 차이를 가리지 못했어요. 기준을 좁혀 다시 판정해요.', 'wait', 'AI가 과업에 붙인 능력단위가 맞는지 사람이 본 비율.'],
   ['재직자 사용자 테스트', '완료율 80%, 소요 시간 중앙값 5분 이내, 다음 할 일이 분명해졌다 80%', '11월 초 진행', 'wait', '재직자가 직접 써 본 결과.'],
 ]
@@ -72,7 +72,7 @@ export default function Method({ appealUrl, onBack, backLabel = '홈' }) {
       <section className="doc-sec">
         <h2>2. 판정 기준</h2>
         <p>
-          <a href={PAPER} target="_blank" rel="noopener noreferrer">Eloundou 외(2023)</a>의 노출 정의를 한국 직업정보 과업 문장에 맞게 고쳤어요.
+          <span className="nb"><a href={PAPER} target="_blank" rel="noopener noreferrer">Eloundou 외(2023)</a>의</span> 노출 정의를 한국 직업정보 과업 문장에 맞게 고쳤어요.
           화면의 ‘AI 중심·AI 보조’는 사람이 검수만 하는지, 사람이 주도하고 AI가 거드는지를 나눈 것이에요.
         </p>
         <div className="table-wrap">
@@ -148,9 +148,9 @@ export default function Method({ appealUrl, onBack, backLabel = '홈' }) {
       <section className="doc-sec">
         <h2>8. 책임 있게 쓰기 위한 장치</h2>
         <ul className="doc-list">
-          <li><strong>틀릴 수 있어요:</strong> 판정마다 근거를 보이고, ‘AI에게 다시 판단받기’와 <a href={appealUrl} target="_blank" rel="noopener noreferrer">공식 이의 신청</a>을 둬요.</li>
+          <li><strong>틀릴 수 있어요:</strong> 판정마다 근거를 보이고, ‘AI에게 다시 판단받기’와 <span className="nb"><a href={appealUrl} target="_blank" rel="noopener noreferrer">공식 이의 신청</a>을</span> 둬요.</li>
           <li><strong>불안을 키우지 않아요:</strong> 직업의 미래를 단정하지 않고, 노출 비중은 사람 몫 과업·다음 행동과 함께 보여 드려요.</li>
-          <li><strong>결과는 본인만 봐요:</strong> 로그인이 없고 적은 문장은 저장하지 않아요. 사업주 공유 기능은 만들지 않았어요. 자세한 내용은 <a href="#/privacy">개인정보 처리방침</a>에 있어요.</li>
+          <li><strong>결과는 본인만 봐요:</strong> 로그인이 없고 적은 문장은 저장하지 않아요. 사업주 공유 기능은 만들지 않았어요. 자세한 내용은 <span className="nb"><a href="#/privacy">개인정보 처리방침</a>에</span> 있어요.</li>
           <li><strong>AI 사용을 알려요:</strong> 인공지능기본법 제31조에 맞춰 시작 화면에서 알리고, AI가 쓴 문구에 ‘AI 작성’을 표시해요.</li>
         </ul>
       </section>
@@ -161,7 +161,7 @@ export default function Method({ appealUrl, onBack, backLabel = '홈' }) {
           <li>새 표본 판정자가 1명(개발자)이라 κ 목표 달성을 주장하지 않아요. 기획안의 2인 판정은 진행하지 못했어요.</li>
           <li>같은 계열 모델로 채점해서 다른 계열 LLM과의 비교는 하지 못했어요.</li>
           <li>기준선과 크게 어긋나는 직업의 사람 검토는 아직 하지 못했어요.</li>
-          <li>과업과 능력단위의 연결은 근사치예요. 능력단위가 없는 직업은 과업 단위로 보여 드리고, 연결이 느슨하면 ‘판단 보류’로 표시해요.</li>
+          <li>과업과 능력단위의 연결은 근사치예요. 능력단위가 없는 직업은 과업 단위로 보여 드리고, 연결이 느슨하면 <span className="nb">‘판단 보류’로</span> 표시해요.</li>
           <li>시간 절감은 AI 중심 과업의 절반, AI 보조 과업의 4분의 1로 잡은 추정이에요. 측정값이 아니에요.</li>
           <li>재직자 설문의 감소 응답은 고용24 전망 문장과 방향이 다를 수 있어요.</li>
         </ul>

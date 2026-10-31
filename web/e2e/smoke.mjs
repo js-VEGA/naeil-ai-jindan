@@ -42,12 +42,31 @@ async function run(browser, width, height, mobile) {
   must((await p.$$('.results li')).length > 0, '동의어 검색 결과 없음')
   await noOverflow('첫 화면')
 
+  // 하는 일로 찾기: 기다리는 동안 입력 칸 대신 기다림 화면이 나오고, 끝나면 결과가 나온다
+  await p.goto(BASE, { waitUntil: 'networkidle0' })
+  must(await click('.ai-open', '하는 일로 찾기'), '하는 일로 찾기 없음')
+  await wait(200)
+  await p.type('#aifind-t', '장부를 정리하고 세금계산서를 발행해요')
+  must(await click('.aifind .btn', '가까운 직업 찾기'), '찾기 버튼 없음')
+  await wait(150)
+  must(await p.$('.find-wait .fw-reel'), '기다림 화면 없음')
+  must((await p.$$('.fw-slots li')).length === 3, '결과 자리 3칸 없음')
+  await noOverflow('하는 일로 찾기 기다림')
+  await wait(800)
+  must(!(await p.$('.find-wait')) && (await p.$$('.aifind .results li')).length > 0, '찾은 직업 없음')
+  must(await p.evaluate(() => !document.querySelector('header').textContent.includes('로그인')), '머리글 로그인 문구가 남음')
+
   await p.goto(`${BASE}/#/${JOB}`, { waitUntil: 'networkidle0' })
   await wait(500)
   must((await p.$$('.task-row')).length > 0, '과업 목록 없음')
   must((await p.$$('.sum-share dd')).length === 2, '노출 비중 두 칸 없음')
   must(await p.evaluate(() => document.querySelector('.foot')?.textContent.includes('출처')), '출처 꼬리말 없음')
   await noOverflow('진단 결과')
+  must(await click('.tabs button', '내 상황'), '내 상황 탭 없음')
+  await wait(200)
+  must(await p.evaluate(() => !document.querySelector('main .desc a[href="#/privacy"]')), '내 상황 안내에 처리방침 링크가 남음')
+  must(await click('.tabs button', '진단 결과'), '진단 결과 탭 없음')
+  await wait(200)
 
   await click('.task-row', '')
   await wait(400)
@@ -80,6 +99,8 @@ async function run(browser, width, height, mobile) {
   // 능력단위 역량을 모두 고르면 칩이 칸에 들어간다. 긴 이름의 칩이 넘치지 않는지 본다
   await p.evaluate(() => document.querySelectorAll('.unit-seg').forEach((s, i) => s.querySelectorAll('button')[i % 3].click()))
   await wait(200)
+  // 칩 안 글자가 세로로 쌓이면(칸 너비가 무너지면) 높이가 비정상으로 커진다
+  must(await p.evaluate(() => [...document.querySelectorAll('.q-items .chip')].every((c) => c.getBoundingClientRect().height < 120)), '칩 글자가 세로로 쌓임')
   must(await p.evaluate(() => [...document.querySelectorAll('.q-items .chip')].every((c) => c.getBoundingClientRect().right <= document.documentElement.clientWidth)), '매트릭스 칩이 화면 밖으로 넘침')
   await noOverflow('매트릭스')
   // 회계사무원은 노출 88%, 감소 응답 73%라 경로 규칙상 이동 검토가 앞에 온다

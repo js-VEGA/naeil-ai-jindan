@@ -151,7 +151,6 @@ export default function App() {
           <button className="brand" onClick={goHome} aria-label="내 일 AI 진단 처음 화면으로">
             <Logo /><span>내 일 AI 진단</span>
           </button>
-          <span className="gnb-note">로그인 없이 이용</span>
         </div>
       </header>
       {loadingJob && <div className="loadbar" role="progressbar" aria-label="직업 정보를 불러오는 중" />}
@@ -170,8 +169,8 @@ export default function App() {
           <p className="foot-name">내 일 AI 진단</p>
           <ul className="foot-list">
             <li>{SOURCE}</li>
-            <li>과업 판정·근거·계획 초안은 생성형 AI가 작성함. 직업의 미래를 예측하지 않음.</li>
-            <li>고용24 OpenAPI 활용 해커톤 출품작이며, 고용24·한국고용정보원의 공식 서비스가 아님.</li>
+            <li>과업 판정·근거·계획 초안은 생성형 AI가 썼어요. 직업의 미래를 예측하지 않아요.</li>
+            <li>고용24 OpenAPI 활용 해커톤 출품작이고, 고용24·한국고용정보원의 공식 서비스가 아니에요.</li>
           </ul>
           {/* 작성지침: 처리방침은 다른 고지와 구별되게(굵게) 모든 화면에서 찾기 쉬운 곳에 둔다 */}
           <p className="foot-links"><a href="#/privacy"><b>개인정보 처리방침</b> 및 이용 안내</a><a href="#/method">진단 방법과 검증 결과</a></p>
@@ -220,7 +219,7 @@ function Home({ jobs, meta, onPick, busy }) {
     <section className="home">
       <div className="hero">
         <h1>내 직업의 하루,<br />AI로 얼마나 달라질까요?</h1>
-        <p className="lead">고용24 직업정보의 과업을 하나씩 생성형 AI가 진단해요. 어떤 일은 AI로 줄일 수 있고 어떤 일은 계속 사람 몫인지, 근거와 함께 1분 안에 보여 드려요.</p>
+        <p className="lead">고용24 직업정보의 과업을 하나씩 생성형 AI가 진단해요. 어떤 일은 AI로 줄일 수 있고 어떤 일은 계속 사람 몫인지, 근거와 함께 1분 안에 보여 드려요. 로그인은 필요 없어요.</p>
       </div>
 
       <div className="card search-card">
@@ -258,7 +257,7 @@ function Home({ jobs, meta, onPick, busy }) {
           </>
         )}
         {/* 검색이 0건이거나 직접 펼쳤을 때: 하는 일 설명으로 AI가 가까운 직업을 고른다 */}
-        {((nq && jobs && matched.length === 0) || (aiOpen && !nq)) && <AIFind onPick={onPick} busy={busy} />}
+        {((nq && jobs && matched.length === 0) || (aiOpen && !nq)) && <AIFind jobs={jobs} onPick={onPick} busy={busy} />}
         {!jobs && <p className="hint">직업 목록을 불러오는 중이에요.</p>}
       </div>
 
@@ -276,24 +275,69 @@ function Home({ jobs, meta, onPick, busy }) {
         <span className="notice-ic">{Icon.info}</span>
         <div>
           <p className="notice-title">생성형 AI를 사용하는 서비스예요</p>
-          <p>과업 판정과 한 문장 근거는 생성형 AI(LLM)가 썼어요. 판정 기준은 하나예요. “{meta?.rubricQuestion || '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?'}”</p>
-          <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교하면 {CHECK.agree}%가 같았어요. 줄일 수 있다고 본 과업은 사람 {CHECK.human}%, AI {CHECK.ai}%로 AI가 더 높게 보는 편이에요. 적어 주신 내용은 서버에 저장하지 않아요. <a href="#/method">진단 방법과 검증 결과</a></p>
+          <p>과업 판정과 근거는 생성형 AI가 썼어요. 판정 기준은 하나예요.</p>
+          <p className="notice-q">{meta?.rubricQuestion || '같은 품질을 유지하면서 이 과업 시간을 절반 이상 줄일 수 있는가?'}</p>
+          <p>사람이 직접 판정한 {CHECK.n}개 과업과 비교하면 {CHECK.agree}%가 같았어요. 줄일 수 있다고 본 과업은 사람 {CHECK.human}%, AI {CHECK.ai}%로 AI가 더 높게 보는 편이에요.</p>
+          <p>적어 주신 내용은 서버에 저장하지 않아요.</p>
+          <p className="notice-link"><a href="#/method">진단 방법과 검증 결과 보기</a></p>
         </div>
       </div>
     </section>
   )
 }
 
+// 하는 일로 찾기를 기다리는 화면. 버튼만 도는 3~5초는 멈춘 것처럼 느껴졌다(10/31 S21 점검).
+// 실제 직업 이름이 흘러가고 그 아래에 결과가 들어올 자리 3칸을 미리 잡아, 무엇을 하는 중인지와 곧 무엇이 나올지를 보여 준다.
+// 흘러가는 이름은 결과가 아니라 비교 대상이고, 진행률은 지어내지 않는다(시간은 실제 경과 초만)
+function FindWait({ text, jobs }) {
+  const [s, setS] = useState(0)
+  const boxRef = useRef(null)
+  const names = useMemo(() => {
+    const all = (jobs || []).map((j) => j.jobNm.replace(/\(.*\)$/, ''))
+    const step = Math.max(1, Math.floor(all.length / 18)) // 목록이 분류 순이라 일정한 간격으로 뽑으면 여러 분야가 섞인다
+    return all.filter((_, i) => i % step === 0).slice(0, 18)
+  }, [jobs])
+  useEffect(() => {
+    const id = setInterval(() => setS((x) => x + 1), 1000)
+    // 휴대폰에서는 입력 칸을 벗어나면 키보드가 내려가며 화면이 움직인다. 기다림 화면이 가운데 오게 맞춘다
+    document.activeElement?.blur?.()
+    boxRef.current?.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' })
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <div className="find-wait" ref={boxRef}>
+      <div className="wait-head">
+        <div className="wait-art" aria-hidden="true"><i /><i /><i /></div>
+        <div>
+          <p className="wait-title" role="status">492개 직업과 비교하고 있어요</p>
+          <p className="wait-time" aria-hidden="true">{s}초 지남 · 보통 3~5초</p>
+        </div>
+      </div>
+      <p className="wait-quote"><span>내가 적은 일</span>{text}</p>
+      <div className="fw-reel" aria-hidden="true">
+        <ul>{[...names, ...names].map((n, i) => <li key={i}>{n}</li>)}</ul>
+      </div>
+      <p className="fw-next">가까운 직업 3개가 여기에 나와요</p>
+      <ul className="fw-slots" aria-hidden="true">{[0, 1, 2].map((i) => <li key={i}><span /><span /></li>)}</ul>
+    </div>
+  )
+}
+
 // 하는 일로 직업 찾기(AI): 직업명을 몰라도 한두 문장으로 492개 중 가까운 직업 3개를 고른다(/api/findjob, 저장하지 않음)
-function AIFind({ onPick, busy }) {
+function AIFind({ jobs, onPick, busy }) {
   const [text, setText] = useState('')
   const [st, setSt] = useState({ status: 'idle' })
+  const resRef = useRef(null)
   const run = async () => {
     const t = text.trim()
     if (t.length < 5) return setSt({ status: 'error', error: '하는 일을 5자 이상 적어 주세요.' })
     setSt({ status: 'loading' })
     try {
-      const r = await fetch('/api/findjob', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) })
+      // 같은 문장을 다시 찾으면 캐시로 바로 끝난다. 기다림 화면이 번쩍이고 사라지지 않게 최소 0.6초는 보여 준다
+      const [r] = await Promise.all([
+        fetch('/api/findjob', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) }),
+        new Promise((ok) => { setTimeout(ok, reduceMotion() ? 0 : 600) }),
+      ])
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok || !Array.isArray(d.picks)) return setSt({ status: 'error', error: d.error || '찾지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', picks: d.picks })
@@ -301,6 +345,10 @@ function AIFind({ onPick, busy }) {
       setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
     }
   }
+  useEffect(() => {
+    if (st.status === 'done') resRef.current?.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' })
+  }, [st.status])
+  if (st.status === 'loading') return <div className="aifind"><FindWait text={text.trim()} jobs={jobs} /></div>
   return (
     <div className="aifind">
       <label htmlFor="aifind-t" className="label">하는 일로 찾기 <span className="tag ai">AI</span></label>
@@ -309,19 +357,16 @@ function AIFind({ onPick, busy }) {
         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); run() } }}
         placeholder="예: 요양원에서 어르신 식사와 목욕을 도와드려요" />
       <div className="actions">
-        <button className="btn secondary" onClick={run} disabled={st.status === 'loading'} aria-busy={st.status === 'loading'}>
-          {st.status === 'loading' ? <Waiting label="찾는 중" /> : '가까운 직업 찾기'}
-        </button>
-        {st.status === 'loading' && <span className="fine">보통 5~10초 걸려요.</span>}
+        <button className="btn secondary" onClick={run}>가까운 직업 찾기</button>
       </div>
       {st.status === 'error' && <p className="alert" role="alert">{st.error}</p>}
       {st.status === 'done' && (
         st.picks.length > 0
           ? (
-            <div aria-live="polite">
+            <div aria-live="polite" ref={resRef}>
               <ul className="results">
-                {st.picks.map((p) => (
-                  <li key={p.jobCd}>
+                {st.picks.map((p, i) => (
+                  <li key={p.jobCd} className="pick-in" style={{ animationDelay: `${i * 90}ms` }}>
                     <button onClick={() => onPick({ jobCd: p.jobCd })} disabled={busy}>
                       <span><span className="r-name">{p.jobNm}</span><span className="r-meta">{p.why}</span></span>
                       {Icon.chevron}
@@ -1138,7 +1183,7 @@ function ContextBox({ job, base, ctx, setCtx, onDone, tips, onPeek }) {
   return (
     <section className="block ctx-box" aria-labelledby="ctx-h" ref={boxRef}>
       <h2 id="ctx-h">내 상황으로 다시 진단해요</h2>
-      <p className="desc">같은 {job.jobNm}{hasBatchim(job.jobNm) ? '이라도' : '라도'} 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요(<a href="#/privacy">개인정보 처리방침</a>).</p>
+      <p className="desc">같은 {job.jobNm}{hasBatchim(job.jobNm) ? '이라도' : '라도'} 회사와 맡은 일에 따라 하루가 달라요. 한두 문장이면 AI가 과업 {base.length}개를 내 상황에 맞춰 다시 판정해요. 적은 내용은 저장하지 않아요.</p>
       {ctx.status === 'loading' && (
         <WaitScreen title={`과업 ${base.length}개를 내 상황에 맞춰 다시 보고 있어요`} hint="보통 10~20초" items={base.map(nameOf)} tips={tips}
           quote={text.trim()}
@@ -1358,8 +1403,8 @@ function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
         {list.length > 0 && (
           <div className="q-items">
             {list.map((it) => (byUnit && k !== 'keep'
-              ? <button key={it.key} className="chip sm" onClick={() => onTrain({ code8: it.code8, name: it.name })}>{it.name}{it.weak ? '(판단 보류)' : ''} 과정 보기</button>
-              : <span key={it.key} className="chip sm static">{it.name}{it.weak ? '(판단 보류)' : ''}</span>))}
+              ? <button key={it.key} className="chip sm" onClick={() => onTrain({ code8: it.code8, name: it.name })}>{it.name}{it.weak && <span className="nb"> (판단 보류)</span>} <span className="q-go">과정 보기</span></button>
+              : <span key={it.key} className="chip sm static">{it.name}{it.weak && <span className="nb"> (판단 보류)</span>}</span>))}
           </div>
         )}
         {k === 'check' && list.length > 0 && <button className="link" onClick={onMove}>인접 직업도 비교하기</button>}
@@ -1410,10 +1455,10 @@ function CompetencyMatrix({ job, tasks, hOf, onTrain, onMove }) {
         <span className="q-corner" aria-hidden="true" />
         <span className="q-col">AI로 줄일 수 있는 비중<br /><b>50% 미만</b></span>
         <span className="q-col">AI로 줄일 수 있는 비중<br /><b>50% 이상</b></span>
-        <span className="q-row">역량<br /><b>갖춤</b></span>
+        <span className="q-row">역량 <br /><b>갖춤</b></span>
         {cell('keep')}
         {cell('adapt')}
-        <span className="q-row">역량<br /><b>보강 필요</b></span>
+        <span className="q-row">역량 <br /><b>보강 필요</b></span>
         {cell('base')}
         {cell('check')}
       </div>

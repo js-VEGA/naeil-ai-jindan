@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "e2e": "node e2e/smoke.mjs"
+    "e2e": "node e2e/smoke.mjs",
+    "e2e:wrap": "node e2e/wrap.mjs"
   },
   "dependencies": {
     "pretendard-gov": "1.3.9",
