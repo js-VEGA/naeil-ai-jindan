@@ -55,6 +55,18 @@ const fmtHours = (h) => {
   return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`
 }
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// 넓은 화면(목록-상세 구조)인지. 창 크기를 바꾸면 따라간다
+function useWide() {
+  const [wide, setWide] = useState(() => !!window.matchMedia?.('(min-width: 1024px)').matches)
+  useEffect(() => {
+    const m = window.matchMedia?.('(min-width: 1024px)')
+    if (!m) return undefined
+    const on = (e) => setWide(e.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return wide
+}
 // 숫자가 바뀌면 0.6초 동안 이전 값에서 새 값으로 굴러가듯 바뀐다(내 상황 반영 뒤 무엇이 바뀌었는지 눈에 띄게). 움직임 줄이기면 바로 바뀐다
 // requestAnimationFrame: 브라우저가 다음 화면을 그리기 직전에 함수를 불러 주는 기능(부드러운 애니메이션용)
 function useCountUp(v) {
@@ -409,6 +421,8 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
   const [sel, setSel] = useState(null)
   const [closing, setClosing] = useState(false)
   const tabsRef = useRef(null)
+  const gridRef = useRef(null)
+  const wide = useWide()
 
   // 상세 닫기: 시트가 내려가는 애니메이션(0.2초)을 보여 준 뒤 지운다
   const close = () => {
@@ -418,13 +432,13 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
   }
   // Esc 로 상세를 닫고, 휴대폰에서 시트가 열려 있는 동안 뒤 화면이 스크롤되지 않게 한다. 정리 함수는 반드시 함수를 돌려준다
   useEffect(() => {
-    if (sel === null) return undefined
+    if (sel === null || wide) return undefined // 넓은 화면의 상세는 목록 옆에 늘 있어 닫을 시트가 없다
     const onKey = (e) => { if (e.key === 'Escape') close() }
     window.addEventListener('keydown', onKey)
     const lock = window.matchMedia('(max-width: 1023px)').matches
     if (lock) document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [sel])
+  }, [sel, wide])
 
   useEffect(() => {
     if (!toast) return undefined
@@ -465,7 +479,9 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
   const hOf = (t) => (wSum && wOf(t.id) > 0 && !t.notMine ? (hours * wOf(t.id)) / wSum : 0)
   const exposed = inPlan.filter(isExposed)
   const freed = inPlan.reduce((a, t) => a + hOf(t) * CUT[kindOf(t)], 0)
-  const selected = tasks.find((t) => t.id === sel)
+  // 넓은 화면은 오른쪽 칸이 언제나 목록과 이어지도록, 아직 고르지 않았으면 맨 위 과업을 보여 준다. 휴대폰은 시트라 고를 때만 연다
+  const detailId = sel ?? (wide ? (inPlan.find(isExposed) || inPlan[0])?.id ?? null : null)
+  const selected = tasks.find((t) => t.id === detailId)
   const changedCount = tasks.filter((t) => t.changed).length
   // 같은 시간 배분으로 재서 일반 진단과 내 상황 반영의 차이만 남긴다(CtxDiff 의 전후 숫자)
   const measure = (list) => {
@@ -504,6 +520,12 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
     }
   }
   const tryExample = (text) => { setDraft(text); go('me'); runCtx(text, true) }
+  // 비교 카드나 '바뀐 과업'에서 고른 과업을 보여 준다. 넓은 화면은 상세가 아래층에 있어 그 자리까지 내려간다
+  const showTask = (id) => {
+    setSel(id)
+    if (tab !== 'result') go('result')
+    if (wide) requestAnimationFrame(() => gridRef.current?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }))
+  }
 
   return (
     <section className="job">
@@ -533,47 +555,43 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
       </div>
 
       <div className="panel" role="tabpanel" id="panel-result" aria-labelledby="tab-result" hidden={tab !== 'result'}>
-        <div className="result-grid">
+        {/* 직업 한 줄 요약(19_task_coach.py). 내 상황을 반영해 보는 중에는 일반 진단 기준 문장이라 숨긴다 */}
+        {job.summary && view === 'general' && <p className="job-sum">{job.summary} <span className="tag ai">AI 작성</span></p>}
+        {ctx.status === 'done' && (
+          <div className="seg-row">
+            <div className="seg" role="group" aria-label="진단 기준">
+              <button className={view === 'general' ? 'on' : ''} aria-pressed={view === 'general'} onClick={() => setView('general')}>일반 진단</button>
+              <button className={view === 'mine' ? 'on' : ''} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 상황 반영</button>
+            </div>
+            <button className="link" onClick={() => go('me')}>내 상황 고치기</button>
+          </div>
+        )}
+        {/* 다시 진단한 직후 가장 궁금한 건 '무엇이 왜 바뀌었나'라서 요약보다 위에 둔다 */}
+        {ctx.status === 'done' && view === 'mine' && <CtxDiff ctx={ctx} tasks={tasks} before={measure(generalTasks)} after={measure(tasks)} onPick={showTask} />}
+        {/* 저장된 판정만 보고 지나치지 않게, 실시간 AI를 시험해 볼 입구를 첫 화면에 둔다(요약 아래에 있을 때는 PC 892px, 휴대폰 1,030px 아래였다) */}
+        {ctx.status !== 'done' && (
+          <div className="callout">
+            <p className="callout-title">일하는 곳에 따라 결과가 달라요</p>
+            <p>지금은 전산화된 보통 직장 기준이에요. 예시를 누르면 AI가 과업 {base.length}개를 실제로 다시 판정해요. <button className="link inline" onClick={() => go('me')}>내 상황 직접 적기</button></p>
+            <div className="ex-list" role="group" aria-label="예시 상황으로 다시 진단">
+              {exampleCtx(base).map((e) => (
+                <button key={e.label} className="ex-btn" disabled={ctx.status === 'loading'} onClick={() => tryExample(e.text)}>{e.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {/* 넓은 화면은 두 층이다. 위층: 요약과 492개 중 위치를 같은 높이로. 아래층: 과업 목록과 상세(목록-상세).
+            예전에는 상세를 고르기 전에도 오른쪽에 분포 그래프가 붙어 있어, 왼쪽 목록과 무관한 상자가 따라다녔다(11/2 사용자 지적) */}
+        <div className="result-top">
+          <Summary hours={hours} setHours={setHours} inPlan={inPlan} hOf={hOf} freed={freed} touched={Object.keys(weights).length > 0} onTune={() => go('me')} />
+          <div className="top-pos"><Position jobs={allJobs} job={job} compact /></div>
+        </div>
+        <div className="result-grid" ref={gridRef}>
           <div className="result-main">
-            {/* 직업 한 줄 요약(19_task_coach.py). 내 상황을 반영해 보는 중에는 일반 진단 기준 문장이라 숨긴다 */}
-            {job.summary && view === 'general' && <p className="job-sum">{job.summary} <span className="tag ai">AI 작성</span></p>}
-            {ctx.status === 'done' && (
-              <div className="seg-row">
-                <div className="seg" role="group" aria-label="진단 기준">
-                  <button className={view === 'general' ? 'on' : ''} aria-pressed={view === 'general'} onClick={() => setView('general')}>일반 진단</button>
-                  <button className={view === 'mine' ? 'on' : ''} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>내 상황 반영</button>
-                </div>
-                <button className="link" onClick={() => go('me')}>내 상황 고치기</button>
-              </div>
-            )}
-            {/* 다시 진단한 직후 가장 궁금한 건 '무엇이 왜 바뀌었나'라서 요약보다 위에 둔다 */}
-            {ctx.status === 'done' && view === 'mine' && <CtxDiff ctx={ctx} tasks={tasks} before={measure(generalTasks)} after={measure(tasks)} onPick={setSel} />}
-            {/* 저장된 판정만 보고 지나치지 않게, 실시간 AI를 시험해 볼 입구를 첫 화면에 둔다(요약 아래에 있을 때는 PC 892px, 휴대폰 1,030px 아래였다) */}
-            {ctx.status !== 'done' && (
-              <div className="callout">
-                <p className="callout-title">일하는 곳에 따라 결과가 달라요</p>
-                <p>지금은 전산화된 보통 직장 기준이에요. 예시를 누르면 AI가 과업 {base.length}개를 실제로 다시 판정해요. <button className="link inline" onClick={() => go('me')}>내 상황 직접 적기</button></p>
-                <div className="ex-list" role="group" aria-label="예시 상황으로 다시 진단">
-                  {exampleCtx(base).map((e) => (
-                    <button key={e.label} className="ex-btn" disabled={ctx.status === 'loading'} onClick={() => tryExample(e.text)}>{e.label}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <Summary hours={hours} setHours={setHours} inPlan={inPlan} hOf={hOf} freed={freed} touched={Object.keys(weights).length > 0} onTune={() => go('me')} />
             {/* '먼저 내 예상 해보기'는 10/30 MVP 점검에서 뺐다(기획안에 없고 결과 화면에 모드를 하나 더 만들어서) */}
-            <TaskList tasks={inPlan} off={off} hOf={hOf} sel={sel} onPick={setSel} filter={filter} setFilter={setFilter}
+            <TaskList tasks={inPlan} off={off} hOf={hOf} sel={detailId} onPick={setSel} filter={filter} setFilter={setFilter}
               drawKey={`${view}-${ctx.status}-${Object.keys(reviews).length}`}
               onRestore={(id) => setWeights({ ...weights, [id]: 2 })} />
-            {/* 결과를 다 본 사람이 멈추지 않게 다음 행동으로 잇는다(기획안: 진단 → 역량 교차 → 훈련·이동 경로) */}
-            <button className="next-cta" onClick={() => go('next')}>
-              <span>
-                <span className="next-cta-k">다음 단계</span>
-                <span className="next-cta-t">능력단위별로 내 역량을 겹쳐 보고, 고용24 훈련과정과 인접 직업을 찾아요</span>
-              </span>
-              {Icon.chevron}
-            </button>
-            <p className="trust-line">사람 판정과 {CHECK.agree}% 일치(100개 과업 비교). AI가 사람보다 조금 높게 보는 편이에요. <button className="link" onClick={() => go('info')}>자세히</button></p>
           </div>
           <aside className={`side${selected ? ' open' : ''}${closing ? ' closing' : ''}`} aria-label="과업 상세">
             {selected && <button className="scrim" aria-label="닫기" tabIndex={-1} onClick={close} />}
@@ -584,16 +602,19 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
                     review={reviews[selected.id]} onReview={(r) => setReviews({ ...reviews, [selected.id]: r })}
                     onUndo={() => { const n = { ...reviews }; delete n[selected.id]; setReviews(n) }}
                     onClose={close} />
-                : (
-                  // 넓은 화면에서 과업을 고르기 전에는 오른쪽 칸을 비워 두지 않고 '492개 직업 중 위치'를 보여 준다
-                  <div className="side-empty">
-                    <Position jobs={allJobs} job={job} compact />
-                    <p className="side-hint">과업을 고르면 판정 근거와 다시 판단받기가 여기에 나와요.</p>
-                  </div>
-                )}
+                : <p className="side-empty">과업을 고르면 판정 근거와 다시 판단받기가 여기에 나와요.</p>}
             </div>
           </aside>
         </div>
+        {/* 결과를 다 본 사람이 멈추지 않게 다음 행동으로 잇는다(기획안: 진단 → 역량 교차 → 훈련·이동 경로) */}
+        <button className="next-cta" onClick={() => go('next')}>
+          <span>
+            <span className="next-cta-k">다음 단계</span>
+            <span className="next-cta-t">능력단위별로 내 역량을 겹쳐 보고, 고용24 훈련과정과 인접 직업을 찾아요</span>
+          </span>
+          {Icon.chevron}
+        </button>
+        <p className="trust-line">사람 판정과 {CHECK.agree}% 일치(100개 과업 비교). AI가 사람보다 조금 높게 보는 편이에요. <button className="link" onClick={() => go('info')}>자세히</button></p>
       </div>
 
       {visited.me && (
@@ -629,7 +650,7 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
                   <ul className="list">
                     {tasks.filter((t) => t.changed).map((t) => (
                       <li key={t.id}>
-                        <button className="list-btn" onClick={() => { setSel(t.id); go('result') }}>
+                        <button className="list-btn" onClick={() => showTask(t.id)}>
                           <span>
                             <span className="list-title">{nameOf(t)}</span>
                             <span className="list-meta">{t.notMine ? '내 일 아님으로 뺐어요' : `${KIND[kindOf(t.before)].name} → ${KIND[kindOf(t)].name}`}, {t.source === 'review' ? '다시 판단' : '내 상황'}</span>
@@ -923,7 +944,7 @@ function Position({ jobs, job, compact }) {
   const higher = list.filter((j) => j.e > me).length
   const top = Math.max(1, Math.round(((higher + 1) / list.length) * 100))
   const W = 300
-  const H = compact ? 96 : 120
+  const H = compact ? 170 : 120 // compact: 진단 결과 위층에서 옆 요약 카드와 높이를 맞춘다
   const bw = W / 10
   return (
     <section className={`card position${compact ? ' compact' : ''}`} aria-labelledby={`pos-h${compact ? '-c' : ''}`}>

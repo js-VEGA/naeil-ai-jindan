@@ -3,6 +3,7 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import { watchLineBreaks } from './nobreak.js'
+import { watchSelection } from './motion.js'
 // 글꼴: Pretendard GOV(대한민국 정부 디자인 시스템 KRDS 권장 서체, OFL). 쓰는 글자만 나눠 받는 동적 서브셋
 import 'pretendard-gov/dist/web/variable/pretendardvariable-gov-dynamic-subset.css'
 import './styles.css'
@@ -30,6 +31,7 @@ class ErrorBoundary extends React.Component {
 
 const root = document.getElementById('root')
 watchLineBreaks(root)
+watchSelection(root)
 createRoot(root).render(
   <React.StrictMode>
     <ErrorBoundary>

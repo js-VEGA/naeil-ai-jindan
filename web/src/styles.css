@@ -105,7 +105,7 @@ main.wrap { min-height: 60vh; padding-bottom: 96px; }
 .link { color: var(--p-600); font-weight: 700; font-size: .94rem; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 20px; border-radius: var(--r-md);
-  font-weight: 700; font-size: 1rem; text-decoration: none; border: 1px solid transparent; transition: background-color .15s, border-color .15s, color .15s; }
+  font-weight: 700; font-size: 1rem; text-decoration: none; border: 1px solid transparent; transition: background-color .15s, border-color .15s, color .15s, transform var(--press, .24s) var(--ease); }
 .btn.sm { min-height: 40px; padding: 0 14px; font-size: .94rem; }
 .btn.primary { background: var(--p-600); color: #fff; }
 .btn.secondary { background: var(--p-50); color: var(--p-600); }
@@ -125,7 +125,7 @@ main.wrap { min-height: 60vh; padding-bottom: 96px; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--g-300); border-radius: 20px; background: var(--g-0);
-  font-size: .94rem; transition: background-color .15s, border-color .15s, color .15s; }
+  font-size: .94rem; transition: background-color .15s, border-color .15s, color .15s, transform var(--press, .24s) var(--ease); }
 .chip.sm { min-height: 36px; padding: 0 12px; font-size: .88rem; }
 .chip.on { background: var(--p-600); border-color: var(--p-600); color: #fff; font-weight: 700; }
 .chip.static { background: var(--g-50); border-color: var(--g-200); min-height: 32px; font-size: .88rem; }
@@ -133,10 +133,18 @@ main.wrap { min-height: 60vh; padding-bottom: 96px; }
 .chip.on:active { background: var(--p-700); }
 @media (hover: hover) { .chip:not(.on):not(.static):hover { border-color: var(--p-600); color: var(--p-600); } }
 
-.seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--g-50); border-radius: var(--r-lg); }
-.seg button { min-height: 40px; padding: 0 16px; border-radius: var(--r-md); font-size: .94rem; font-weight: 700; color: var(--g-600); transition: background-color .2s, color .2s, box-shadow .2s; }
+/* 선택된 칸의 흰 판은 버튼 자체가 아니라 ::before 다. 그래야 motion.js 가 판만 옆 칸에서 미끄러뜨릴 수 있다.
+   isolation: 판(z-index -1)이 세그먼트 바탕 위, 글자 아래에 놓이게 한다. 버튼에 transform 을 주면 판이 옆 칸 글자를 덮어서 누름은 판으로 나타낸다 */
+.seg { display: inline-flex; padding: 4px; gap: 4px; background: var(--g-50); border-radius: var(--r-lg); isolation: isolate; }
+.seg button { position: relative; min-height: 40px; padding: 0 16px; border-radius: var(--r-md); font-size: .94rem; font-weight: 700; color: var(--g-600); transition: color .2s; }
+.seg button::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; transform-origin: left center; }
 .seg.sm button { min-height: 36px; padding: 0 12px; font-size: .88rem; }
-.seg button.on { background: var(--g-0); color: var(--p-600); box-shadow: 0 1px 3px rgba(30, 33, 36, .16); }
+.seg button.on { color: var(--p-600); }
+.seg button.on::before { background: var(--g-0); box-shadow: 0 1px 3px rgba(30, 33, 36, .16); transition: transform var(--press, .24s) var(--ease); }
+.seg button:not(.on):active::before { background: var(--g-100); }
+.seg button.on:active { --press: .08s; }
+.seg button.on:active::before { transform: scale(.96); transform-origin: center; }
+@media (hover: hover) { .seg button:not(.on):hover { color: var(--g-900); } }
 .seg-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
 
 .badge { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--r-sm); font-size: .8rem; font-weight: 700; white-space: nowrap; }
@@ -155,7 +163,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 
 .list { border-top: 1px solid var(--g-200); margin-top: 12px; }
 .list > li { border-bottom: 1px solid var(--g-200); }
-.list-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 64px; padding: 12px 4px; text-align: left; color: var(--g-900); text-decoration: none; transition: background-color .15s; }
+.list-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 64px; padding: 12px 4px; text-align: left; color: var(--g-900); text-decoration: none; transition: background-color .15s, transform var(--press, .24s) var(--ease); }
 .list-btn > svg { flex: none; color: var(--g-500); }
 .list-title { display: block; font-weight: 700; }
 .list-meta { display: block; font-size: .88rem; color: var(--g-600); margin-top: 2px; }
@@ -189,7 +197,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .sub-label { font-size: .88rem; font-weight: 700; color: var(--g-700); margin: 20px 0 8px; }
 .results { margin-top: 8px; border-top: 1px solid var(--g-200); max-height: 420px; overflow-y: auto; overscroll-behavior: contain; }
 .results li { border-bottom: 1px solid var(--g-100); }
-.results button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; min-height: 60px; padding: 8px 4px; transition: background-color .15s; }
+.results button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; min-height: 60px; padding: 8px 4px; transition: background-color .15s, transform var(--press, .24s) var(--ease); }
 .results button svg { color: var(--g-500); flex: none; }
 .results button:active { background: var(--g-50); }
 @media (hover: hover) { .results button:hover { background: var(--g-50); } .results button:hover .r-name { color: var(--p-600); } }
@@ -242,7 +250,8 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs button { flex: none; position: relative; min-height: 52px; padding: 0 12px; font-size: 1rem; font-weight: 700; color: var(--g-600); white-space: nowrap; transition: color .2s; }
-.tabs button::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--p-500); transform: scaleX(0); transition: transform .25s var(--ease); }
+/* 밑줄이 제자리에서 늘어나는 대신 motion.js 가 이전 탭에서 미끄러뜨린다 */
+.tabs button::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--p-500); transform: scaleX(0); transform-origin: left center; }
 .tabs button.on { color: var(--g-900); }
 .tabs button.on::after { transform: scaleX(1); }
 @media (hover: hover) { .tabs button:hover { color: var(--g-900); } }
@@ -294,7 +303,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .callout p + p { margin-top: 4px; color: var(--g-700); font-size: .96rem; }
 /* 예시 상황 버튼: 누르면 실제 AI 재판정이 돈다 */
 .ex-list { display: grid; gap: 8px; margin-top: 12px; }
-.ex-btn { min-height: 46px; padding: 8px 14px; border-radius: var(--r-lg); background: var(--g-0); border: 1px solid var(--p-300); color: var(--p-700); font-weight: 700; font-size: .96rem; transition: border-color .15s, box-shadow .15s; }
+.ex-btn { min-height: 46px; padding: 8px 14px; border-radius: var(--r-lg); background: var(--g-0); border: 1px solid var(--p-300); color: var(--p-700); font-weight: 700; font-size: .96rem; transition: border-color .15s, box-shadow .15s, transform var(--press, .24s) var(--ease); }
 .ex-btn:disabled { opacity: .6; cursor: default; }
 .ex-btn:active:not(:disabled) { background: var(--p-50); }
 @media (hover: hover) { .ex-btn:hover:not(:disabled) { border-color: var(--p-500); box-shadow: inset 0 0 0 1px var(--p-500); } }
@@ -320,7 +329,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 }
 .diff-list { margin-top: 12px; border-top: 1px solid var(--g-200); }
 .diff-list li { border-bottom: 1px solid var(--g-200); }
-.diff-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 2px; text-align: left; }
+.diff-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 2px; text-align: left; transition: transform var(--press, .24s) var(--ease); }
 .diff-name { font-weight: 700; }
 .diff-kind { font-size: .84rem; font-weight: 700; color: var(--p-600); align-self: center; text-align: right; }
 .diff-why { grid-column: 1 / -1; font-size: .92rem; color: var(--g-700); }
@@ -341,7 +350,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .task-list > li.changed { animation: fadeUp .3s var(--ease) both, flash 1.6s ease-out .3s; }
 @keyframes flash { 0% { background: #FFF4D6; } 100% { background: transparent; } }
 .task-row { position: relative; display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px 44px 16px 16px; border: 1px solid var(--g-200); border-radius: var(--r-xl); background: transparent;
-  transition: border-color .15s, background-color .15s, box-shadow .2s; }
+  transition: border-color .15s, background-color .15s, box-shadow .2s, transform var(--press, .24s) var(--ease); }
 .task-row.sel { border-color: var(--p-600); box-shadow: 0 0 0 1px var(--p-600); }
 /* 왼쪽 색 띠: 배지를 읽지 않아도 AI 중심(진한 파랑)·보조(옅은 파랑)·사람 중심(회색)이 훑어 보인다. 요약 막대와 같은 색 */
 .task-row::before { content: ''; position: absolute; left: -1px; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; }
@@ -360,7 +369,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .off-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--g-100); color: var(--g-700); font-size: .94rem; }
 .off-list em, .wname em { font-style: normal; font-weight: 400; color: var(--g-600); font-size: .88rem; }
 .next-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 24px; padding: 18px 16px 18px 20px; text-align: left;
-  border-radius: var(--r-xl); border: 1px solid var(--p-200); background: var(--p-50); color: var(--g-900); transition: background-color .15s, border-color .15s; }
+  border-radius: var(--r-xl); border: 1px solid var(--p-200); background: var(--p-50); color: var(--g-900); transition: background-color .15s, border-color .15s, transform var(--press, .24s) var(--ease); }
 /* 주 버튼(파랑 채움)은 화면당 하나라 '내 상황으로 다시 진단하기'에 양보하고, 여기는 옅은 파랑 카드로 둔다 */
 .next-cta > svg { flex: none; color: var(--p-600); }
 .next-cta-k { display: block; font-size: .84rem; font-weight: 700; color: var(--p-600); }
@@ -375,7 +384,9 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .wname { font-weight: 700; }
 
 /* 결과 화면 배치: 휴대폰은 한 줄, 넓은 화면은 오른쪽에 상세 칸 */
-.result-grid { display: block; }
+/* 위층 오른쪽(492개 중 위치)은 넓은 화면에만. 휴대폰은 직업 정보 탭에서 본다 */
+.top-pos { display: none; }
+.result-grid { display: block; scroll-margin-top: 64px; }
 .side-empty { display: none; }
 @media (max-width: 1023px) {
   .side { display: none; }
@@ -392,13 +403,21 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes sheetDown { to { transform: translateY(100%); } }
 @media (min-width: 1024px) {
-  .result-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; align-items: start; }
-  .side { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; border: 1px solid var(--g-200); border-radius: var(--r-xl); }
+  .result-top { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; align-items: stretch; }
+  .top-pos { display: flex; }
+  .top-pos .position { flex: 1; margin: 0; }
+  .result-top .summary { margin-top: 0; }
+  .result-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; align-items: start; margin-top: 32px; }
+  .result-grid .tasks { margin-top: 0; }
+  .side { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--g-200); border-radius: var(--r-xl); }
   .sheet { padding: 24px; }
-  .side.open .sheet { animation: fadeIn .2s ease-out; }
-  .side-empty { display: block; }
+  /* 상세가 옆 목록에서 건너온다는 걸 보여 주려고 왼쪽에서 살짝 들어온다 */
+  .detail { animation: detailIn .22s var(--ease); }
+  .detail .icon-btn { display: none; } /* 목록-상세라 닫을 일이 없다 */
+  .side-empty { display: block; font-size: .9rem; color: var(--g-600); text-align: center; }
   .scrim, .sheet-grip { display: none; }
 }
+@keyframes detailIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 
 /* 과업 상세 */
 .sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--g-300); margin: 4px auto 12px; }
@@ -450,7 +469,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 
 /* 다음 단계 */
 .path-list { display: grid; gap: 12px; margin-top: 16px; }
-.path-card { position: relative; display: grid; gap: 6px; justify-items: start; width: 100%; text-align: left; padding: 20px; border: 1px solid var(--g-200); border-radius: var(--r-xl); background: var(--g-0); transition: border-color .15s, box-shadow .2s; }
+.path-card { position: relative; display: grid; gap: 6px; justify-items: start; width: 100%; text-align: left; padding: 20px; border: 1px solid var(--g-200); border-radius: var(--r-xl); background: var(--g-0); transition: border-color .15s, box-shadow .2s, transform var(--press, .24s) var(--ease); }
 .path-card.main { border-color: var(--p-600); box-shadow: 0 0 0 1px var(--p-600); }
 .path-card:active { background: var(--g-50); }
 @media (hover: hover) { .path-card:hover { border-color: var(--p-500); } }
@@ -498,8 +517,6 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .tips span { font-size: .9rem; color: var(--g-700); }
 
 /* 결과 탭 오른쪽 칸(과업을 고르기 전) */
-.side-empty .position { border: 0; padding: 0; }
-.side-hint { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--g-100); font-size: .9rem; color: var(--g-600); text-align: center; }
 
 /* 임금 범위 막대 */
 .wage .wage-big { margin: 0 0 12px; }
@@ -639,6 +656,18 @@ button.cmp-row:active { background: var(--g-50); }
 .courses-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .courses-head h3 { font-size: 1.12rem; font-weight: 700; }
 .focus-note { margin: 8px 0 0; padding: 12px 16px; border-radius: var(--r-lg); background: var(--p-50); font-size: .94rem; }
+
+/* 조작감: 누르면 살짝 들어가고(0.08초) 떼면 부드럽게 돌아온다(0.24초). transform 만 써서 화면을 다시 배치하지 않는다.
+   큰 카드는 같은 비율이면 너무 크게 움직여 작게 준다. 움직임 줄이기 설정이면 켜지 않는다 */
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active:not(:disabled), .chip:not(.static):active:not(:disabled), .ex-btn:active:not(:disabled) { --press: .08s; transform: scale(.97); }
+  .task-row:active, .path-card:active, .next-cta:active, .list-btn:active, .results button:active, .diff-list button:active { --press: .08s; transform: scale(.99); }
+}
+/* 누를 수 있는 줄의 화살표가 가는 방향으로 조금 밀린다(마우스가 있을 때만) */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .next-cta > svg, .list-btn > svg, .task-go svg, .pc-more svg, .results button > svg { transition: transform .22s var(--ease); }
+  .next-cta:hover > svg, .list-btn:hover > svg, .task-row:hover .task-go svg, .path-card:hover .pc-more svg, .results button:hover > svg { transform: translateX(3px); }
+}
 
 /* 화면 전환(View Transitions 지원 브라우저) */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; animation-timing-function: var(--ease); }

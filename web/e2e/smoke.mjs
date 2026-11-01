@@ -67,6 +67,24 @@ async function run(browser, width, height, mobile) {
   must((await p.$$('.sum-share dd')).length === 2, '노출 비중 두 칸 없음')
   must(await p.evaluate(() => document.querySelector('.foot')?.textContent.includes('출처')), '출처 꼬리말 없음')
   await noOverflow('진단 결과')
+  // 넓은 화면은 요약과 위치 카드가 같은 높이이고 상세가 처음부터 열려 있다. 휴대폰은 시트가 저절로 열리면 안 된다
+  if (width >= 1024) {
+    must(await p.$('.side .detail'), '넓은 화면에서 첫 과업 상세가 안 보임')
+    must(await p.evaluate(() => Math.abs(document.querySelector('.summary').offsetHeight - document.querySelector('.top-pos .position').offsetHeight) < 2), '요약과 위치 카드 높이가 다름')
+  } else {
+    must(!(await p.$('.side.open')) && !(await p.evaluate(() => document.body.style.overflow)), '휴대폰에서 상세 시트가 저절로 열림')
+  }
+  // 세그먼트: 누르면 흰 판이 미끄러지고, 끝나면 애니메이션이 남지 않는다
+  must(await p.evaluate(async () => {
+    document.querySelector('.summary .seg button').click()
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    return document.getAnimations().some((a) => a.effect?.pseudoElement === '::before')
+  }), '세그먼트 판이 움직이지 않음')
+  await wait(900)
+  must(await p.evaluate(() => !document.getAnimations().some((a) => a.effect?.pseudoElement)), '세그먼트 애니메이션이 끝나지 않음')
+  await p.evaluate(() => document.querySelectorAll('.summary .seg button')[1].click())
+  await wait(300)
   must(await click('.tabs button', '내 상황'), '내 상황 탭 없음')
   await wait(200)
   must(await p.evaluate(() => !document.querySelector('main .desc a[href="#/privacy"]')), '내 상황 안내에 처리방침 링크가 남음')
@@ -82,7 +100,7 @@ async function run(browser, width, height, mobile) {
 
   must(await click('.tabs button', '내 상황'), '내 상황 탭 없음')
   await wait(200)
-  await p.type('textarea', '직원 6명 세무회계 사무소예요')
+  await p.type('#ctx', '직원 6명 세무회계 사무소예요')
   must(await click('.block-btn', '다시 진단'), '다시 진단 버튼 없음')
   await wait(1500)
   must((await p.$$('.task-row .badge.rev')).length > 0, '내 상황 반영 뒤 변경 표시 없음')
