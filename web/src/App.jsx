@@ -310,7 +310,7 @@ function FindWait({ text, jobs }) {
         <div className="wait-art" aria-hidden="true"><i /><i /><i /></div>
         <div>
           <p className="wait-title" role="status">492개 직업과 비교하고 있어요</p>
-          <p className="wait-time" aria-hidden="true">{s}초 지남 · 보통 3~5초</p>
+          <p className="wait-time" aria-hidden="true">{s}초 지남 · 보통 3~7초</p>
         </div>
       </div>
       <p className="wait-quote"><span>내가 적은 일</span>{text}</p>

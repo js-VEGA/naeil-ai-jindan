@@ -10,11 +10,16 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _haeyo import all_sentences  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 # 배치 채점과 같은 루브릭을 쓴다: _score_prompt.txt 에서 [직업] 앞까지가 루브릭과 원칙이다
@@ -32,6 +37,15 @@ class Reject(Exception):
     def __init__(self, status, msg):
         super().__init__(msg)
         self.status, self.msg = status, msg
+
+
+def same_site(headers) -> bool:
+    """다른 사이트가 방문자 브라우저를 시켜 이 API를 부르면(토큰 소모) 응답을 읽지 못해도 호출은 일어난다. 그래서 출처가 다른 호출과,
+    브라우저 사전 확인을 피하는 text/plain 호출을 AI를 부르기 전에 막는다. 브라우저 밖 호출은 Origin 을 속일 수 있어 횟수 제한이 따로 맡는다"""
+    origin = headers.get("Origin", "")
+    if origin and urlparse(origin).netloc != headers.get("Host", ""):
+        return False
+    return headers.get("Content-Type", "").split(";")[0].strip().lower() == "application/json"
 
 
 def clean(s, lo, hi, what):
@@ -148,7 +162,7 @@ def norm_verdict(d: dict) -> dict:
     if label not in LABELS:
         raise ValueError("label")
     role = d.get("role") if d.get("role") in ROLES else ("해당없음" if label == "E0" else "보조형")
-    return {"label": label, "role": role, "reason": str(d.get("reason", "")).strip()[:160]}
+    return {"label": label, "role": role, "reason": all_sentences(str(d.get("reason", "")).strip()[:160])}
 
 
 class JsonHandler(BaseHTTPRequestHandler):
@@ -167,6 +181,8 @@ class JsonHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if not same_site(self.headers):
+                raise Reject(403, "이 사이트에서만 쓸 수 있어요.")
             try:
                 n = int(self.headers.get("Content-Length", "0"))
             except ValueError:

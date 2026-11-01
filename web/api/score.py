@@ -25,7 +25,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _ai import TTLCache  # noqa: E402  (다른 AI 함수와 같은 짧은 캐시를 쓴다)
+from _ai import TTLCache, plain, same_site  # noqa: E402  (다른 AI 함수와 같은 캐시·입력 정리·출처 확인을 쓴다)
+from _haeyo import all_sentences  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 PROMPT = (HERE / "_score_prompt.txt").read_text("utf-8")
@@ -56,12 +57,12 @@ def check_input(body: dict):
     job = str(body.get("job", "")).strip()
     task = re.sub(r"\s+", " ", str(body.get("task", ""))).strip()
     if not 1 <= len(job) <= 60:
-        raise Reject(400, "직업명이 올바르지 않습니다.")
+        raise Reject(400, "직업명이 올바르지 않아요.")
     if not 5 <= len(task) <= 150:
         raise Reject(400, "과업은 5자 이상 150자 이하로 적어 주세요.")
     if PII.search(task):
-        raise Reject(400, "전화번호·이메일·주민등록번호처럼 보이는 내용은 입력할 수 없습니다. 지워 주세요.")
-    return job, task
+        raise Reject(400, "전화번호·이메일·주민등록번호처럼 보이는 내용은 지우고 다시 보내 주세요.")
+    return plain(job, 60), plain(task, 150)
 
 
 def cache_key(job: str, task: str) -> str:
@@ -77,12 +78,12 @@ def check_limits(ip: str):
     while q and now - q[0] > 3600:
         q.popleft()
     if len(q) >= RATE_PER_HOUR:
-        raise Reject(429, "잠시 뒤 다시 시도해 주세요. (한 시간에 판정할 수 있는 횟수를 넘었습니다)")
+        raise Reject(429, "한 시간에 쓸 수 있는 횟수를 넘었어요. 잠시 뒤 다시 해 주세요.")
     today = time.strftime("%Y%m%d")
     if _day["d"] != today:
         _day.update(d=today, n=0)
     if _day["n"] >= DAILY_CAP:
-        raise Reject(503, "오늘 실시간 판정 한도에 도달했습니다. 위의 과업 목록으로 진단은 계속할 수 있습니다.")
+        raise Reject(503, "오늘 실시간 AI 판정 한도에 도달했어요. 저장된 판정으로는 계속 볼 수 있어요.")
     q.append(now)
     _day["n"] += 1
 
@@ -90,7 +91,7 @@ def check_limits(ip: str):
 def ennoia_once(prompt: str) -> dict:
     key = os.environ.get("ENNOIA_API_KEY", "").strip()
     if not key:
-        raise Reject(503, "실시간 판정을 지금은 쓸 수 없습니다.")
+        raise Reject(503, "실시간 AI 판정을 지금은 쓸 수 없어요.")
     data = json.dumps({"multiAgentId": AGENT_ID, "multiAgentVersion": VERSION,
                        "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}]}]}).encode("utf-8")
     req = Request(URL, data=data, method="POST", headers={"project": PROJECT, "apiKey": key,
@@ -105,7 +106,8 @@ def ennoia_once(prompt: str) -> dict:
     if d.get("label") not in LABELS:
         raise ValueError("label")
     return {"label": d["label"], "role": d.get("role", ""), "confidence": d.get("confidence", ""),
-            "reason": str(d.get("reason", "")).strip()[:200], "model": resp.get("model", "")}
+            # 배치와 같은 프롬프트라 근거가 해라체로 온다. 화면 말투에 맞춰 끝말만 바꾼다
+            "reason": all_sentences(str(d.get("reason", "")).strip()[:200]), "model": resp.get("model", "")}
 
 
 def score(job: str, task: str) -> dict:
@@ -124,7 +126,7 @@ def score(job: str, task: str) -> dict:
                 raise
             except Exception:
                 if attempt == 1:
-                    raise Reject(503, "AI 판정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+                    raise Reject(503, "AI 판정을 불러오지 못했어요. 잠시 뒤 다시 해 주세요.")
     labs = [r["label"] for r in results]
     top = max(set(labs), key=labs.count)
     pick = next(r for r in results if r["label"] == top)
@@ -145,20 +147,22 @@ class handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if not same_site(self.headers):
+                raise Reject(403, "이 사이트에서만 쓸 수 있어요.")
             try:
                 n = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 n = -1
             if n < 2:
-                raise Reject(400, "요청 형식이 올바르지 않습니다.")
+                raise Reject(400, "요청 형식이 올바르지 않아요.")
             if n > 2000:
-                raise Reject(400, "요청이 너무 큽니다.")
+                raise Reject(400, "요청이 너무 커요.")
             try:
                 body = json.loads(self.rfile.read(n).decode("utf-8"))
             except ValueError:
-                raise Reject(400, "요청 형식이 올바르지 않습니다.")
+                raise Reject(400, "요청 형식이 올바르지 않아요.")
             if not isinstance(body, dict):
-                raise Reject(400, "요청 형식이 올바르지 않습니다.")
+                raise Reject(400, "요청 형식이 올바르지 않아요.")
             job, task = check_input(body)
             ip = (self.headers.get("x-forwarded-for", "") or self.client_address[0]).split(",")[0].strip()
             if cache_key(job, task) not in _cache:   # 캐시에 있으면 비용이 없으므로 제한을 걸지 않는다
@@ -171,7 +175,7 @@ class handler(BaseHTTPRequestHandler):
             self._send(e.status, {"ok": False, "error": e.msg})
         except Exception as e:
             print("[score] error", type(e).__name__)
-            self._send(500, {"ok": False, "error": "일시적인 오류입니다. 잠시 뒤 다시 시도해 주세요."})
+            self._send(500, {"ok": False, "error": "일시적인 오류예요. 잠시 뒤 다시 해 주세요."})
 
     def do_GET(self):
-        self._send(405, {"ok": False, "error": "POST 로만 사용할 수 있습니다."})
+        self._send(405, {"ok": False, "error": "POST 로만 쓸 수 있어요."})

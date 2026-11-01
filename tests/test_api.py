@@ -19,13 +19,14 @@ import courses  # noqa: E402
 import findjob  # noqa: E402
 import plan  # noqa: E402
 import review  # noqa: E402
+import score  # noqa: E402
 
 
-def call(cls, body, raw=None):
+def call(cls, body, raw=None, headers=None):
     """BaseHTTPRequestHandler 를 소켓 없이 부른다. 응답을 (상태 코드, JSON)으로 돌려준다."""
     h = cls.__new__(cls)
     data = raw if raw is not None else json.dumps(body, ensure_ascii=False).encode("utf-8")
-    h.headers = {"Content-Length": str(len(data)), "x-forwarded-for": "203.0.113.9"}
+    h.headers = {"Content-Length": str(len(data)), "Content-Type": "application/json", "Host": "site.example", "x-forwarded-for": "203.0.113.9", **(headers or {})}
     h.rfile, h.wfile = io.BytesIO(data), io.BytesIO()
     h.client_address = ("127.0.0.1", 1)
     h.request_version, h.requestline, h.command = "HTTP/1.1", "POST / HTTP/1.1", "POST"
@@ -164,6 +165,38 @@ class Courses(unittest.TestCase):
 
 
 class Review(unittest.TestCase):
+    def test_other_sites_cannot_spend_tokens(self):
+        # 다른 사이트에서 방문자 브라우저로 부르는 호출은 AI까지 가지 않는다
+        with mock.patch.object(findjob, "ask") as ask:
+            st, _ = call(findjob.handler, {"text": "장부를 정리해요"}, headers={"Origin": "https://evil.example"})
+            self.assertEqual(st, 403)
+            st, _ = call(findjob.handler, {"text": "장부를 정리해요"}, headers={"Content-Type": "text/plain"})
+            self.assertEqual(st, 403)
+            ask.assert_not_called()
+        # 같은 출처는 그대로 지나간다
+        ans = {"data": {"picks": []}, "model": "m"}
+        with mock.patch.object(findjob, "ask", return_value=ans):
+            st, _ = call(findjob.handler, {"text": "장부를 정리해요 같은 출처"}, headers={"Origin": "https://site.example"})
+            self.assertEqual(st, 200)
+
+    def test_score_guards_and_speech(self):
+        with mock.patch.object(score, "ennoia_once") as once:
+            self.assertEqual(call(score.handler, {"job": "회계사무원", "task": "장부를 정리한다"}, headers={"Origin": "https://evil.example"})[0], 403)
+            once.assert_not_called()
+        self.assertEqual(score.all_sentences("사람은 검수만 하면 된다."), "사람은 검수만 하면 돼요.")
+
+    def test_live_course_calls_are_limited(self):
+        # 임의 검색어로 고용24를 반복해 부르면 IP 차단 대상이다. 한도를 넘으면 고용24를 부르지 않는다
+        courses._live_hits.clear()
+        courses._live_day.update(d="", n=0)
+        self.assertTrue(all(courses.live_allowed("198.51.100.1") for _ in range(courses.LIVE_PER_HOUR)))
+        self.assertFalse(courses.live_allowed("198.51.100.1"))
+        self.assertTrue(courses.live_allowed("198.51.100.2"))
+        with mock.patch.dict(courses.os.environ, {"WORK24_TOMORROW_LEARNING_CARD_TRAIN_KEY": "x"}), mock.patch.object(courses, "query_live") as live:
+            st, body, _ = courses.get_courses({"kind": "card", "keyword": "한도시험", "ncs": "", "size": 3}, "198.51.100.1")
+            live.assert_not_called()
+            self.assertEqual(st, 503)
+
     def test_review_rejects_pii(self):
         with mock.patch.object(review, "ask") as ask:
             st, _ = call(review.handler, {"job": "회계사무원", "task": "거래 분류", "objection": "제 번호는 010-1234-5678 이에요"})

@@ -15,6 +15,8 @@ GET /api/courses  — 국민내일배움카드 훈련과정 목록(고용24 310L
   1) Vercel CDN 캐시: 성공 응답에 Cache-Control s-maxage=21600(6시간) → 같은 조건은 6시간 동안 고용24를 다시 부르지 않는다.
   2) 함수 인스턴스 메모리 캐시(같은 6시간). 인스턴스가 살아 있는 동안만 유효한 보조 캐시.
   3) 실시간 호출이 실패하면 _snapshots/courses.json 저장본에서 같은 조건을 찾아 보여 준다(source: "snapshot").
+  4) 고용24 실제 호출 횟수 제한: 임의 검색어를 반복하면 캐시를 비켜 고용24를 계속 부르게 되고, 이상 트래픽은 IP 차단 대상이다(공식 FAQ Q8).
+     IP당 시간당 LIVE_PER_HOUR, 인스턴스당 하루 LIVE_DAILY 를 넘으면 고용24를 부르지 않고 저장본으로 넘어간다.
 
 로컬 시험 (프로젝트 루트, .env 의 키 사용, 실제 호출 1회):
   python web\\api\\courses.py 회계
@@ -24,6 +26,7 @@ import os
 import re
 import time
 import xml.etree.ElementTree as ET
+from collections import defaultdict, deque
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -38,7 +41,11 @@ KINDS = {
 }
 SNAPSHOT = Path(__file__).resolve().parent / "_snapshots" / "courses.json"
 TTL = 6 * 3600
+LIVE_PER_HOUR = 60
+LIVE_DAILY = 3000
 _cache: dict = {}  # (keyword, ncs, size, 시작일) → (저장 시각, 결과)
+_live_hits: dict = defaultdict(deque)  # IP → 고용24를 실제로 부른 시각(메모리에만, 1시간 뒤 지운다)
+_live_day = {"d": "", "n": 0}
 
 # 화면에 필요한 항목만 골라 내려보낸다(응답 크기를 줄이고, 불필요한 정보 노출을 피한다)
 FIELDS = ("trprId", "trprDegr", "title", "subTitle", "titleLink", "address", "traStartDate", "traEndDate",
@@ -139,7 +146,24 @@ def from_snapshot(args: dict) -> dict | None:
             "snapshotAt": snap.get("savedAt", "")}
 
 
-def get_courses(args: dict) -> tuple[int, dict, str]:
+def live_allowed(ip: str) -> bool:
+    now = time.time()
+    for k in [k for k, v in _live_hits.items() if not v or now - v[-1] > 3600]:
+        del _live_hits[k]
+    q = _live_hits[ip]
+    while q and now - q[0] > 3600:
+        q.popleft()
+    today = time.strftime("%Y%m%d")
+    if _live_day["d"] != today:
+        _live_day.update(d=today, n=0)
+    if len(q) >= LIVE_PER_HOUR or _live_day["n"] >= LIVE_DAILY:
+        return False
+    q.append(now)
+    _live_day["n"] += 1
+    return True
+
+
+def get_courses(args: dict, ip: str = "") -> tuple[int, dict, str]:
     """(HTTP 상태, 본문, Cache-Control) 을 돌려준다."""
     ck = (args["kind"], args["keyword"], args["ncs"], args["size"], date.today().isoformat())
     hit = _cache.get(ck)
@@ -147,7 +171,7 @@ def get_courses(args: dict) -> tuple[int, dict, str]:
         return 200, {"ok": True, "source": "live-cache", **hit[1]}, "public, s-maxage=21600, stale-while-revalidate=86400"
 
     key = os.environ.get(KINDS[args["kind"]][1], "").strip()
-    if key:
+    if key and live_allowed(ip):
         try:
             res = query_live(args, key)
             _cache[ck] = (time.time(), res)
@@ -166,7 +190,8 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             args = parse_args(parse_qs(urlparse(self.path).query))
-            status, body, cache = get_courses(args)
+            ip = (self.headers.get("x-forwarded-for", "") or self.client_address[0]).split(",")[0].strip()
+            status, body, cache = get_courses(args, ip)
         except BadRequest as e:
             status, body, cache = 400, {"ok": False, "error": str(e)}, "no-store"
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
