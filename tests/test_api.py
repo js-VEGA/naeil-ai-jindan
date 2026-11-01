@@ -99,6 +99,24 @@ class AiOutput(unittest.TestCase):
         self.assertEqual(st, 400)
         self.assertIn("한두 문장", d["error"])
 
+    def test_role_stays_when_ai_says_unchanged(self):
+        # '그대로 뒀어요'라고 답하면서 역할만 달리 적으면 화면에 없는 변경이 생긴다
+        body = {**GOOD, "context": "역할 유지 시험이에요", "tasks": [{**TASKS[0], "role": "대체형"}]}
+        ans = {"data": {"read": [], "items": [{"id": TASKS[0]["id"], "label": "E1", "role": "보조형", "changed": False, "reason": "그대로 뒀어요."}]}, "model": "m"}
+        with mock.patch.object(context, "ask", return_value=ans) as ask:
+            context._cache.d.clear()
+            st, d = call(context.handler, body)
+        self.assertEqual((st, d["items"][0]["role"]), (200, "대체형"))
+        self.assertIn("일반 판정 E1, 대체형", ask.call_args[0][0])
+
+    def test_role_changes_when_ai_says_changed(self):
+        body = {**GOOD, "context": "역할 변경 시험이에요", "tasks": [{**TASKS[0], "role": "대체형"}]}
+        ans = {"data": {"read": [], "items": [{"id": TASKS[0]["id"], "label": "E1", "role": "보조형", "changed": True, "reason": "사람이 주도해요."}]}, "model": "m"}
+        with mock.patch.object(context, "ask", return_value=ans):
+            context._cache.d.clear()
+            _, d = call(context.handler, body)
+        self.assertEqual(d["items"][0]["role"], "보조형")
+
     def test_reason_length_capped(self):
         v = _ai.norm_verdict({"label": "E1", "reason": "가" * 500})
         self.assertLessEqual(len(v["reason"]), 160)

@@ -486,7 +486,7 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
     const list = [...base, ...custom]
     try {
       const r = await fetch('/api/context', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ job: job.jobNm, context, tasks: list.map((t) => ({ id: t.id, text: t.text, label: t.label })) }) })
+        body: JSON.stringify({ job: job.jobNm, context, tasks: list.map((t) => ({ id: t.id, text: t.text, label: t.label, role: t.role })) }) })
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok || !Array.isArray(d.items)) return setCtx({ status: 'error', error: d.error || '다시 진단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setCtx({ status: 'done', text: context, example, read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
@@ -716,13 +716,13 @@ function waitTips(job) {
 }
 
 // 예시 상황: 입력 없이 한 번 눌러 실제 AI 재판정을 본다. 라이브 측정(11/1)에서 판정이 달라진 상황만 남겼다.
-// 보안 규정: 회계사무원 8개 중 7개, 사회복지사 9개 중 3개 변경. 작은 회사·AI 도구 도입 예시는 3개 직업 모두 변경 0개라 뺐다.
+// 작은 회사·AI 도구 도입 예시는 3개 직업 모두 변경 0개라 뺐다. 'AI를 못 쓴다'는 말이 모호하면 사내 도구는 쓴다고 읽어 결과가 흔들려서 분명하게 적었다.
 // 맡지 않는 일은 사람 중심 직업에서도 '내 일 아님'으로 결과가 달라진다.
 const exampleCtx = (tasks) => {
   const ex = tasks.filter(isExposed)
   const names = (ex.length ? ex : tasks).slice(0, 2).map((t) => `‘${nameOf(t)}’`).join(', ')
   return [
-    ...(ex.length ? [{ label: 'AI를 쓸 수 없는 곳이라면', text: '보안 규정이 엄격해서 업무 자료를 외부 AI 서비스에 넣을 수 없어요. 회사 안에서 허용된 프로그램만 써요.' }] : []),
+    ...(ex.length ? [{ label: 'AI를 쓸 수 없는 곳이라면', text: '보안 규정상 업무에 생성형 AI를 전혀 쓸 수 없는 곳이에요. 회사 안에도 AI 도구가 없어요.' }] : []),
     { label: '일부를 다른 사람이 맡는다면', text: `${names} 같은 일은 다른 담당자가 맡아요.` },
   ]
 }
@@ -1485,9 +1485,9 @@ const QUAD_ORDER = ['check', 'base', 'adapt', 'keep']
 const rankUnits = (items, rate) => items.filter((it) => rate[it.key]).map((it) => ({ ...it, quad: quadOf(it, rate) }))
   .sort((a, b) => QUAD_ORDER.indexOf(a.quad) - QUAD_ORDER.indexOf(b.quad) || a.weak - b.weak || b.h - a.h)
 const QUAD_WHY = {
-  check: (h, p) => `이 일에 하루 약 ${h}을 쓰고 그중 ${p}%를 AI로 줄일 수 있는데, 역량은 보강이 필요해요. AI로 바뀌는 일인데 기반이 약한 곳이라 가장 먼저 봐요.`,
+  check: (h, p) => `이 일에 하루 약 ${h}을 쓰고, 그 시간의 ${p}%가 AI가 거드는 일이에요. 일하는 방식이 바뀌는데 기반이 약한 곳이라 가장 먼저 봐요.`,
   base: (h) => `이 일에 하루 약 ${h}을 써요. 사람 몫으로 남는 일인데 역량 보강이 필요해서 먼저 봐요.`,
-  adapt: (h, p) => `이 일에 하루 약 ${h}을 쓰고 그중 ${p}%를 AI로 줄일 수 있어요. 역량을 갖춘 일이라 AI 도구를 더해 바로 시간을 줄여 볼 수 있어요.`,
+  adapt: (h, p) => `이 일에 하루 약 ${h}을 쓰고, 그 시간의 ${p}%가 AI가 거드는 일이에요. 역량을 갖춘 일이라 AI 도구를 더해 바로 시간을 줄여 볼 수 있어요.`,
   keep: (h) => `이 일에 하루 약 ${h}을 쓰고 사람 몫이 커요. 지금 고른 범위에서는 보강이 급한 곳이 없어 강점을 키우는 쪽부터 봐요.`,
 }
 

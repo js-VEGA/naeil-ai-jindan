@@ -28,7 +28,7 @@ def build_prompt(job, context, freed, exposed, human, courses, adjacent, compete
     co = "\n".join(f"- id={c['id']} | {c['title']} | {c['org']} | 개강 {c['start']}" for c in courses) or "- (조회된 과정 없음: courseId는 모두 null)"
     ad = "\n".join(f"- {a['name']} (AI로 줄일 수 있는 과업 비율 {round(a['exposure'] * 100)}%)" for a in adjacent) or "- 없음"
     ctx = f"\n[내 상황]\n<<<{context}>>>\n" if context else ""
-    cp = "\n".join(f"{i + 1}. {c['name']}: {QUAD[c['quad']]}, 쓰는 시간 중 AI로 줄일 수 있는 비중 {round(c['share'] * 100)}%" for i, c in enumerate(competency))
+    cp = "\n".join(f"{i + 1}. {c['name']}: {QUAD[c['quad']]}, 쓰는 시간 중 AI가 거드는 일의 비중 {round(c['share'] * 100)}%" for i, c in enumerate(competency))
     comp = f"[내 역량 자가진단 결과, 먼저 볼 순서대로]\n{cp}\n" if cp else ""
     # 사용자가 고른 역량이 계획 내용을 실제로 바꾸게 한다. 매트릭스가 칸 채우기로 끝나지 않게 하려는 규칙이다
     comp_rule = "- [내 역량 자가진단 결과]가 있으면 1~30일의 첫 할 일은 1번 능력단위에서 시작하고 뒤 단계도 그 순서를 따른다. summary에 1번 능력단위 이름을 넣는다. 우선 점검·기반 보강은 훈련을, 적응은 AI 도구 실습을 앞세우고, 강점 유지 능력단위에는 기초 훈련을 권하지 않는다.\n" if cp else ""
