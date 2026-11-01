@@ -16,6 +16,7 @@ const fake = (url, body) => {
   }
   if (url.includes('/api/courses')) return { ok: true, source: 'live', total: 1, aiTotal: 1, courses: [{ trprId: 'a', trprDegr: '1', title: '시험 과정', subTitle: '시험 기관', traStartDate: '2026-11-10', titleLink: 'https://example.com' }] }
   if (url.includes('/api/findjob')) return { ok: true, picks: [{ jobCd: JOB, jobNm: '회계사무원', why: '시험 응답' }], verified: false }
+  if (url.includes('/api/plan')) return { ok: true, summary: '시험 계획', phases: [{ label: '1~30일', goal: '시험 목표', steps: [{ text: '시험 할 일', courseId: null }] }], caution: '', verified: false }
   return { ok: true }
 }
 
@@ -27,9 +28,13 @@ async function run(browser, width, height, mobile) {
   p.on('pageerror', (e) => errs.push(`page: ${e.message.slice(0, 120)}`))
   p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 120)}`) })
   await p.setRequestInterception(true)
-  p.on('request', (rq) => (rq.url().includes('/api/')
-    ? rq.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(fake(rq.url(), rq.postData())) })
-    : rq.continue()))
+  let planBody = null
+  p.on('request', (rq) => {
+    if (rq.url().includes('/api/plan')) planBody = JSON.parse(rq.postData())
+    return rq.url().includes('/api/')
+      ? rq.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(fake(rq.url(), rq.postData())) })
+      : rq.continue()
+  })
   const fails = []
   const must = (ok, what) => { if (!ok) fails.push(`${name}: ${what}`) }
   const click = (s, t) => p.evaluate((a, b) => { const e = [...document.querySelectorAll(a)].find((x) => x.textContent.includes(b)); e?.click(); return !!e }, s, t)
@@ -82,6 +87,24 @@ async function run(browser, width, height, mobile) {
   await wait(1500)
   must((await p.$$('.task-row .badge.rev')).length > 0, '내 상황 반영 뒤 변경 표시 없음')
 
+  // 예시 상황: 입력 없이 한 번 눌러 같은 재판정 흐름을 타고, 전후 비교 카드가 나온다
+  await p.reload({ waitUntil: 'networkidle0' })
+  await wait(400)
+  must((await p.$$('.ex-btn')).length === 2, '예시 버튼이 2개가 아님')
+  must(await p.evaluate(() => document.querySelector('.ex-btn').getBoundingClientRect().bottom <= innerHeight), '예시 버튼이 첫 화면 밖에 있음')
+  await noOverflow('예시 버튼')
+  must(await click('.ex-btn', '다른 사람이'), '맡지 않는 일 예시 없음')
+  await wait(1000)
+  must(await p.evaluate(() => document.querySelector('.diff-quote')?.textContent.includes('예시 상황')), '전후 비교 카드 없음')
+  must((await p.$$('.diff-nums dd')).length === 3 && (await p.$$('.diff-list li')).length > 0, '전후 숫자나 바뀐 과업이 없음')
+  must(!(await p.$('.callout')), '다시 진단한 뒤에도 예시 안내가 남음')
+  await noOverflow('전후 비교')
+  must(await click('.seg-row button', '일반 진단'), '일반 진단 버튼 없음')
+  await wait(100)
+  must(!(await p.$('.diff')), '일반 진단에서 비교 카드가 남음')
+  must(await click('.seg-row button', '내 상황 반영'), '내 상황 반영 버튼 없음')
+  await wait(100)
+
   must(await click('.tabs button', '직업 정보'), '직업 정보 탭 없음')
   await wait(300)
   await noOverflow('직업 정보')
@@ -115,6 +138,19 @@ async function run(browser, width, height, mobile) {
   must(await p.evaluate(() => document.querySelector('.sub:not([hidden]) .list-title')?.textContent.includes('시험 과정')), '훈련과정 목록 없음')
   await noOverflow('남아서 적응')
   await click('.back-btn', '처음으로')
+  await wait(200)
+
+  // 결론 카드 → 90일 계획: 버튼 한 번으로 계획이 나오고, 고른 역량이 먼저 볼 순서대로 AI 요청에 들어간다
+  must(await p.$('.mx-verdict .mxv-h'), '결론 카드 없음')
+  await noOverflow('결론 카드')
+  must(await click('.mx-verdict .btn', '90일 계획'), '계획 만들기 버튼 없음')
+  await wait(1000)
+  must(await p.evaluate(() => document.querySelector('.sub:not([hidden]) .plan90-from')?.textContent.includes('부터 시작')), '계획이 역량 결론을 반영하지 않음')
+  must(planBody?.competency?.length > 0, '계획 요청에 역량 결과가 없음')
+  const qo = ['check', 'base', 'adapt', 'keep']
+  must((planBody?.competency || []).every((c, i, a) => !i || qo.indexOf(a[i - 1].quad) <= qo.indexOf(c.quad)), '역량 순서가 우선 점검부터가 아님')
+  await noOverflow('역량 반영 계획')
+  await click('.sub:not([hidden]) .back-btn', '처음으로')
   await wait(200)
 
   // 검증 결과 페이지: 잘못된 숫자보다 페이지가 깨지는 것을 잡는다
