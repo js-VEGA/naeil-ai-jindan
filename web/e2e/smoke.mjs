@@ -50,8 +50,13 @@ async function run(browser, width, height, mobile) {
 
   // 하는 일로 찾기: 기다리는 동안 입력 칸 대신 기다림 화면이 나오고, 끝나면 결과가 나온다
   await p.goto(BASE, { waitUntil: 'networkidle0' })
-  must(await click('.ai-open', '하는 일로 찾기'), '하는 일로 찾기 없음')
-  await wait(200)
+  if (width >= 900) {
+    // 두 칸 배치: 하는 일로 찾기가 처음부터 펼쳐져 있고, 오른쪽 상자 아래가 왼쪽 단계 목록과 맞는다
+    must(await p.evaluate(() => Math.abs(document.querySelector('.search-card').getBoundingClientRect().bottom - document.querySelector('.how').getBoundingClientRect().bottom) < 2), '오른쪽 상자 높이가 왼쪽과 다름')
+  } else {
+    must(await click('.ai-open', '하는 일로 찾기'), '하는 일로 찾기 없음')
+    await wait(200)
+  }
   await p.type('#aifind-t', '장부를 정리하고 세금계산서를 발행해요')
   must(await click('.aifind .btn', '가까운 직업 찾기'), '찾기 버튼 없음')
   await wait(150)

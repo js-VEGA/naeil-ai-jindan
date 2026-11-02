@@ -55,16 +55,17 @@ const fmtHours = (h) => {
   return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`
 }
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-// 넓은 화면(목록-상세 구조)인지. 창 크기를 바꾸면 따라간다
-function useWide() {
-  const [wide, setWide] = useState(() => !!window.matchMedia?.('(min-width: 1024px)').matches)
+// 넓은 화면인지. 창 크기를 바꾸면 따라간다
+function useWide(px = 1024) {
+  const query = `(min-width: ${px}px)`
+  const [wide, setWide] = useState(() => !!window.matchMedia?.(query).matches)
   useEffect(() => {
-    const m = window.matchMedia?.('(min-width: 1024px)')
+    const m = window.matchMedia?.(query)
     if (!m) return undefined
     const on = (e) => setWide(e.matches)
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
-  }, [])
+  }, [query])
   return wide
 }
 // 숫자가 바뀌면 0.6초 동안 이전 값에서 새 값으로 굴러가듯 바뀐다(내 상황 반영 뒤 무엇이 바뀌었는지 눈에 띄게). 움직임 줄이기면 바로 바뀐다
@@ -217,6 +218,8 @@ const Icon = {
 function Home({ jobs, meta, onPick, busy }) {
   const [q, setQ] = useState('')
   const [aiOpen, setAiOpen] = useState(false) // '하는 일로 찾기'(AI)를 펼쳤는지
+  // 두 칸 배치(900px 이상)에서는 처음부터 펼친다. 접혀 있으면 오른쪽 상자 아래가 비어 어색했고(11/2 사용자 지적), 실시간 AI도 눈에 띈다
+  const twoCol = useWide(900)
   const norm = (s) => s.replace(/\s/g, '').toUpperCase()
   const nq = norm(q)
   // 일상 표현(선생님·요리사·콜센터 등)은 고용24 직업명 표현으로도 함께 찾는다(aliases.js)
@@ -247,7 +250,7 @@ function Home({ jobs, meta, onPick, busy }) {
             <div className="chips" aria-label="많이 찾는 직업">
               {quick.map((j) => <button key={j.jobCd} className="chip" disabled={busy} onClick={() => onPick(j)}>{j.jobNm.replace(/\(.*\)$/, '')}</button>)}
             </div>
-            {!aiOpen && <button className="link ai-open" onClick={() => setAiOpen(true)}>직업명을 모르겠어요, 하는 일로 찾기</button>}
+            {!aiOpen && !twoCol && <button className="link ai-open" onClick={() => setAiOpen(true)}>직업명을 모르겠어요, 하는 일로 찾기</button>}
           </>
         )}
         {nq && (
@@ -269,7 +272,7 @@ function Home({ jobs, meta, onPick, busy }) {
           </>
         )}
         {/* 검색이 0건이거나 직접 펼쳤을 때: 하는 일 설명으로 AI가 가까운 직업을 고른다 */}
-        {((nq && jobs && matched.length === 0) || (aiOpen && !nq)) && <AIFind jobs={jobs} onPick={onPick} busy={busy} />}
+        {((nq && jobs && matched.length === 0) || ((aiOpen || twoCol) && !nq)) && <AIFind jobs={jobs} onPick={onPick} busy={busy} />}
         {!jobs && <p className="hint">직업 목록을 불러오는 중이에요.</p>}
       </div>
 
