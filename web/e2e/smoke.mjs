@@ -27,6 +27,7 @@ async function run(browser, width, height, mobile) {
   const errs = []
   p.on('pageerror', (e) => errs.push(`page: ${e.message.slice(0, 120)}`))
   p.on('console', (m) => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 120)}`) })
+  await p.evaluateOnNewDocument(() => { navigator.clipboard.writeText = async (t) => { window.copied = t } }) // 복사된 글을 시험에서 읽으려고 바꾼다
   await p.setRequestInterception(true)
   let planBody = null
   p.on('request', (rq) => {
@@ -168,8 +169,22 @@ async function run(browser, width, height, mobile) {
   const qo = ['check', 'base', 'adapt', 'keep']
   must((planBody?.competency || []).every((c, i, a) => !i || qo.indexOf(a[i - 1].quad) <= qo.indexOf(c.quad)), '역량 순서가 우선 점검부터가 아님')
   await noOverflow('역량 반영 계획')
-  await click('.sub:not([hidden]) .back-btn', '처음으로')
-  await wait(200)
+  // 상담에 가져갈 한 장: 보이는 칸과 복사된 글이 같고, 내 상황 문장은 고를 때만 들어간다
+  must(await click('.sub:not([hidden]) .plan90 .link', '한 장 보기'), '한 장 보기 버튼 없음')
+  await wait(700)
+  must((await p.$$('.take-row')).length === 5, '요약 칸이 5개가 아님')
+  must(await p.evaluate(() => !document.querySelector('.take-empty')), '계획을 만들었는데 빈 칸이 남음')
+  await noOverflow('상담에 가져갈 한 장')
+  must(await click('.take-wrap .btn', '요약 복사'), '복사 버튼 없음')
+  await wait(100)
+  const copied = await p.evaluate(() => window.copied || '')
+  for (const t of ['[내 진단]', '[먼저 볼 역량]', '[훈련과정]', '시험 과정', '[90일 계획 초안, AI 작성]', '시험 계획', '[상담 때 물어볼 점]', '출처: 고용24']) must(copied.includes(t), `복사 내용에 ${t} 없음`)
+  must(!copied.includes('다른 담당자가 맡아요'), '내 상황 문장이 기본으로 복사됨')
+  await p.evaluate(() => document.querySelector('.take-opt input').click())
+  await wait(100)
+  must(await click('.take-wrap .btn', '복사'), '두 번째 복사 버튼 없음')
+  await wait(100)
+  must((await p.evaluate(() => window.copied || '')).includes('다른 담당자가 맡아요'), '고른 뒤에도 내 상황 문장이 복사되지 않음')
 
   // 검증 결과 페이지: 잘못된 숫자보다 페이지가 깨지는 것을 잡는다
   await p.goto(`${BASE}/#/method`, { waitUntil: 'networkidle0' })

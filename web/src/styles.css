@@ -732,7 +732,32 @@ button.cmp-row:active { background: var(--g-50); }
   .flow li + li::after { left: -17px; top: calc(50% - 7px); border-width: 7px 0 7px 9px; border-color: transparent transparent transparent var(--p-500); }
 }
 .list-title .badge { vertical-align: 1px; margin-right: 2px; }
-.takeaway { margin: 0; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font: inherit; font-size: .9rem; line-height: 1.6; color: var(--g-700); }
+/* 상담에 가져갈 한 장: 복사될 내용을 칸으로 펼친다. 왼쪽 칸 이름, 오른쪽 내용 */
+.matrix, .take-wrap { scroll-margin-top: 64px; }
+.take { margin-top: 12px; border: 1px solid var(--g-200); border-radius: var(--r-xl); overflow: hidden; background: var(--g-0); }
+.take-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 14px 20px; background: var(--p-50); }
+.take-head h3 { font-size: 1.08rem; font-weight: 700; color: var(--p-800); }
+.take-head span { font-size: .86rem; color: var(--g-700); font-variant-numeric: tabular-nums; }
+.take-row { display: grid; gap: 6px; padding: 14px 20px; border-top: 1px solid var(--g-200); }
+.take-row h4 { margin: 0; font-size: .92rem; font-weight: 700; color: var(--g-700); }
+.take-body { display: grid; gap: 6px; min-width: 0; font-size: .96rem; }
+.take-body b { font-weight: 700; margin-right: 4px; }
+.take-nums { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.take-nums div { display: flex; align-items: baseline; gap: 6px; }
+.take-nums dt { font-size: .88rem; color: var(--g-700); }
+.take-nums dd { font-size: 1.14rem; font-weight: 700; color: var(--p-700); font-variant-numeric: tabular-nums; }
+.take-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; justify-self: start; font-size: .92rem; cursor: pointer; }
+.take-opt input { width: 20px; height: 20px; margin: 0; accent-color: var(--p-600); }
+.take-quote { padding: 8px 12px; border-radius: var(--r-lg); background: var(--g-50); font-size: .92rem; animation: fadeUp .2s var(--ease); }
+.take-list { padding-left: 20px; list-style: decimal; display: grid; gap: 2px; }
+.take-list li::marker { color: var(--p-600); font-weight: 700; }
+.take-courses { display: grid; gap: 4px; }
+.take-courses span { font-size: .88rem; color: var(--g-700); }
+.take-phases { display: grid; gap: 2px; }
+.take-phases li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; }
+.take-empty { color: var(--g-600); font-size: .92rem; }
+.take-src { padding: 10px 20px; border-top: 1px solid var(--g-200); background: var(--g-50); font-size: .82rem; color: var(--g-600); }
+@media (min-width: 768px) { .take-row { grid-template-columns: 124px minmax(0, 1fr); gap: 16px; } }
 
 /* 진단 방법과 검증 결과(#/method) */
 .foot-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }

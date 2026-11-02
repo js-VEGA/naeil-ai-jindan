@@ -708,7 +708,7 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
           <NextSteps job={job} freed={freed} exposedCount={exposed.length} onPickJob={onPickJob} onCourses={setCourses} courses={courses}
             tasks={inPlan} hOf={hOf} focus={nextFocus} setFocus={setNextFocus}
             aiShare={hours ? Math.round((exposed.reduce((a, t) => a + hOf(t), 0) / hours) * 100) : 0} freedText={fmtHours(freed)}
-            plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', exposed: exposed.map((t) => ({ name: nameOf(t), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map(nameOf) }} />
+            plan={{ ctxText: ctx.status === 'done' && view === 'mine' ? ctx.text : '', ctxExample: !!ctx.example, changed: changedCount, exposed: exposed.map((t) => ({ name: nameOf(t), kind: kindOf(t) })), human: inPlan.filter((t) => !isExposed(t)).map(nameOf) }} />
         </div>
       )}
       {toast && (
@@ -1062,7 +1062,7 @@ function ProfileStrip({ job }) {
 }
 
 // 90일 계획 초안(AI). 훈련과정은 화면에 보이는 목록에서만 고르게 한다
-function PlanBuilder({ job, freed, courses, plan, competency, auto, onAuto }) {
+function PlanBuilder({ job, freed, courses, plan, competency, auto, onAuto, onDone, onSheet }) {
   const [st, setSt] = useState({ status: 'idle' })
   const boxRef = useRef(null)
   useEffect(() => { // 기다림 화면 머리가 탭 줄에 가리지 않게(내 상황과 같은 처리)
@@ -1078,6 +1078,7 @@ function PlanBuilder({ job, freed, courses, plan, competency, auto, onAuto }) {
       const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok || !Array.isArray(d.phases)) return setSt({ status: 'error', error: d.error || '계획을 만들지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', res: d, list, first: competency[0]?.name })
+      onDone(d)
     } catch {
       setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
     }
@@ -1124,7 +1125,10 @@ function PlanBuilder({ job, freed, courses, plan, competency, auto, onAuto }) {
           </ol>
           {st.res.caution && <p className="fine">확인할 점: {st.res.caution}</p>}
           <p className="fine">초안이에요. 사람이 검토하지 않았고, 직업의 미래를 예측하지 않아요. 저장되지 않으니 필요하면 화면을 캡처해 두세요.</p>
-          <button className="link" onClick={() => setSt({ status: 'idle' })}>다시 만들기</button>
+          <div className="actions">
+            <button className="link" onClick={onSheet}>상담에 가져갈 한 장 보기</button>
+            <button className="link" onClick={() => { setSt({ status: 'idle' }); onDone(null) }}>다시 만들기</button>
+          </div>
         </div>
       )}
     </section>
@@ -1359,6 +1363,9 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
   const [rate, setRate] = useState({}) // 능력단위별 내 역량(good | mid | low). 매트릭스와 90일 계획이 함께 쓴다
   const [auto, setAuto] = useState(false) // 결론 카드에서 '계획 만들기'를 눌렀는지
   const [loadedFor, setLoadedFor] = useState(null) // 훈련과정 조회가 끝난 능력단위 분야(계획이 옛 목록으로 만들어지지 않게 확인한다)
+  const [planDone, setPlanDone] = useState(null) // 만든 90일 계획(상담에 가져갈 한 장에도 담는다)
+  const takeRef = useRef(null)
+  const matrixRef = useRef(null)
   const mx = matrixOf(job, tasks, hOf)
   const order = rankUnits(mx.items, rate)
   const open = (k) => {
@@ -1366,6 +1373,8 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
     setOpened((o) => ({ ...o, [k]: true }))
     window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.tabs-wrap')?.offsetTop || 0), behavior: reduceMotion() ? 'auto' : 'smooth' })
   }
+  // 같은 탭 안의 다른 구역으로 내려간다. 숨겨진 구역이 다시 보인 뒤에 재야 해서 다음 화면을 기다린다
+  const jump = (ref) => requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }))
   const adj = job.adjacent || []
   const decline = job.facts?.decline
   const moveFirst = decline != null && aiShare >= MOVE_RULE.share && decline > MOVE_RULE.decline
@@ -1423,10 +1432,12 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
           </ul>
         </section>
         {/* 경로를 먼저, 역량 매트릭스는 그 아래 '선택'으로(10/30 점검: 휴대폰에서 경로 카드가 2.6화면 아래에 있었다) */}
-        <CompetencyMatrix mx={mx} order={order} rate={rate} setRate={setRate} taskCount={tasks.length}
+        <CompetencyMatrix boxRef={matrixRef} mx={mx} order={order} rate={rate} setRate={setRate} taskCount={tasks.length}
           onTrain={(u) => { setFocus(u); open('stay') }} onMove={() => open('move')}
           onPlan={() => { setFocus(mx.byUnit ? { code8: order[0].code8, name: order[0].name } : null); setAuto(true); open('stay') }} />
-        <TakeAway job={job} tasks={tasks} aiShare={aiShare} freedText={freedText} top={order[0]} />
+        <TakeAway job={job} tasks={tasks} hOf={hOf} aiShare={aiShare} freedText={freedText} order={order} courses={courses} planDone={planDone}
+          ctx={{ text: plan.ctxText, example: plan.ctxExample, changed: plan.changed }} boxRef={takeRef}
+          onOpenStay={() => open('stay')} onOpenMatrix={() => jump(matrixRef)} />
       </div>
 
       {sub('남아서 적응', <span className="badge major">기본 추천</span>, (
@@ -1440,7 +1451,8 @@ function NextSteps({ job, freed, exposedCount, onPickJob, onCourses, courses, pl
           </Courses>
           <PlanBuilder job={job} freed={freed} courses={courses} plan={plan}
             competency={order.slice(0, 12).map(({ name, quad, share }) => ({ name, quad, share }))}
-            auto={auto && loadedFor === (focus?.code8 || '')} onAuto={() => setAuto(false)} />
+            auto={auto && loadedFor === (focus?.code8 || '')} onAuto={() => setAuto(false)}
+            onDone={setPlanDone} onSheet={() => { setAct(null); jump(takeRef) }} />
         </>
       ), 'stay')}
 
@@ -1512,7 +1524,7 @@ const QUAD_WHY = {
   keep: (h) => `이 일에 하루 약 ${h}을 쓰고 사람 몫이 커요. 지금 고른 범위에서는 보강이 급한 곳이 없어 강점을 키우는 쪽부터 봐요.`,
 }
 
-function CompetencyMatrix({ mx, order, rate, setRate, taskCount, onTrain, onMove, onPlan }) {
+function CompetencyMatrix({ boxRef, mx, order, rate, setRate, taskCount, onTrain, onMove, onPlan }) {
   const { byUnit, items, loose } = mx
   const rated = order.length
   const top = order[0]
@@ -1535,7 +1547,7 @@ function CompetencyMatrix({ mx, order, rate, setRate, taskCount, onTrain, onMove
   }
   if (!items.length) return null
   return (
-    <section className="block matrix" aria-labelledby="mx-h">
+    <section className="block matrix" aria-labelledby="mx-h" ref={boxRef}>
       <h2 id="mx-h">{byUnit ? '내 역량과 겹쳐 보기' : '과업별로 내 역량 점검하기'} <span className="opt">선택</span></h2>
       <p className="desc">
         {byUnit
@@ -1738,19 +1750,53 @@ function Courses({ keyword, ncs: jobNcs, aiFields, prefer, onLoaded, children })
 // 'AI 활용' 표시: 과정명에 AI 가 들어간 과정. 글자 일치라 내용까지 보장하지는 않는다(기획안 3.3)
 const isAiCourse = (c) => /AI|인공지능|생성형|챗GPT|ChatGPT/i.test(c.title || '')
 
-// 상담사·잡케어에 가져갈 요약(기획안: 본인이 동의한 요약만 넘긴다). 서버로 보내지 않고, 복사해서 어디에 줄지는 본인이 정한다
-function TakeAway({ job, tasks, aiShare, freedText, top }) {
+// 상담에 가져갈 한 장(기획안: 본인이 동의한 요약만 넘긴다). 서버로 보내지 않고, 복사해서 어디에 줄지는 본인이 정한다.
+// 예전에는 쉼표로 이은 글이 접혀 있어 무엇을 넘기는지 보이지 않았다(11/2 사용자 지적). 지금은 복사될 내용을 칸으로 펼쳐 두고,
+// 진단을 진행할수록 칸이 채워진다. 빈 칸은 복사할 때 빠진다.
+// 내 상황 문장은 회사 사정이 담길 수 있어 기본으로 빼고, 본인이 고를 때만 넣는다.
+function TakeAway({ job, tasks, hOf, aiShare, freedText, order, courses, planDone, ctx, onOpenStay, onOpenMatrix, boxRef }) {
   const [done, setDone] = useState(false)
+  const [withCtx, setWithCtx] = useState(false)
+  const date = new Date().toLocaleDateString('ko-KR')
   const units = (job.units || []).filter((u) => tasks.some((t) => t.unit === u.code))
+  const adj = (job.adjacent || []).map((a) => a.jobNm)
+  const list = (arr) => { // 시간을 많이 쓰는 과업부터 8개까지. 받는 사람이 훑을 수 있는 길이로 자른다
+    const names = [...arr].sort((a, b) => hOf(b) - hOf(a)).map(nameOf)
+    return names.length > 8 ? `${names.slice(0, 8).join(', ')} 외 ${names.length - 8}개` : names.join(', ') || '없음'
+  }
+  const exposedText = list(tasks.filter(isExposed))
+  const humanText = list(tasks.filter((t) => !isExposed(t)))
+  const basis = ctx.text ? `${ctx.example ? '예시 상황' : '내 상황'} 반영, 일반 진단과 달라진 과업 ${ctx.changed}개` : '일반 진단(전산화된 보통 직장 기준)'
+  const unitsText = units.map((u) => `${u.name}(${u.code})`).join(', ')
+  const orderText = order.slice(0, 4).map((u) => `${u.name}(${QUAD[u.quad].name})`)
+  const picks = [...new Map((courses || []).map((c) => [c.title, c])).values()].slice(0, 3) // 같은 과정의 다른 회차는 하나로
+  // 상담 때 물어볼 점: AI를 부르지 않고 진단 결과에서 규칙으로 뽑는다. 답을 단정하지 않고 묻는 문장으로만 쓴다
+  const top = order[0]
+  const split = tasks.find((t) => t.split)
+  const asks = [
+    top && (top.quad === 'keep' ? `‘${top.name}’ 강점을 더 키우려면 무엇을 하면 좋을까요?` : `‘${top.name}’ 보강에 맞는 훈련은 무엇일까요?`),
+    split && `‘${nameOf(split)}’ 판정이 갈렸어요. 내 현장에서는 어떻게 봐야 할까요?`,
+    aiShare > 0 && `줄어드는 약 ${freedText}을 어떤 일에 쓰면 좋을까요?`,
+    adj.length > 0 && `남아서 적응하면서 ${adj.slice(0, 2).map((n) => `‘${n}’`).join(', ')} 같은 인접 직업도 알아볼 만할까요?`,
+  ].filter(Boolean)
+  const SRC = '출처: 고용24 OpenAPI(한국고용정보원). 생성형 AI 판정이고 직업의 미래를 예측하지 않아요.'
+  // 화면 칸과 같은 순서로 글을 만든다. 보이는 내용과 복사되는 내용이 어긋나지 않게 한곳에서 정한다
+  const block = (title, lines) => (lines.length ? [`[${title}]`, ...lines, ''] : [])
   const text = [
-    `[내 일 AI 진단 요약] ${job.jobNm}`,
-    `AI가 거드는 일 ${aiShare}%, 사람 중심 일 ${100 - aiShare}%. 줄일 수 있는 시간 하루 약 ${freedText}(추정).`,
-    `AI가 거드는 과업: ${tasks.filter(isExposed).map(nameOf).join(', ') || '없음'}`,
-    `사람 중심 과업: ${tasks.filter((t) => !isExposed(t)).map(nameOf).join(', ') || '없음'}`,
-    units.length ? `NCS 능력단위: ${units.map((u) => `${u.name}(${u.code})`).join(', ')}` : '',
-    top ? `내 역량 기준 먼저 볼 일: ${top.name}(${QUAD[top.quad].name})` : '',
-    '출처: 고용24 OpenAPI(한국고용정보원). 생성형 AI 판정이고 직업의 미래를 예측하지 않아요.',
-  ].filter(Boolean).join('\n')
+    `[내 일 AI 진단 요약] ${job.jobNm} (${date})`, '',
+    ...block('내 진단', [
+      `AI가 거드는 일 ${aiShare}%, 사람 중심 일 ${100 - aiShare}%, 줄일 수 있는 시간 하루 약 ${freedText}(추정)`,
+      `기준: ${basis}`,
+      ...(withCtx && ctx.text ? [`${ctx.example ? '예시 상황' : '내가 적은 상황'}: ${ctx.text}`] : []),
+      `AI가 거드는 과업: ${exposedText}`,
+      `사람 중심 과업: ${humanText}`,
+    ]),
+    ...block('먼저 볼 역량', [...orderText.map((u, i) => `${i + 1}. ${u}`), ...(units.length ? [`NCS 능력단위: ${unitsText}`] : [])]),
+    ...block('훈련과정', picks.map((c) => `- ${c.title}, ${c.subTitle}, ${fmtDate(c.traStartDate)} 개강`)),
+    ...block('90일 계획 초안, AI 작성', planDone ? [planDone.summary, ...planDone.phases.map((ph) => `${ph.label}: ${ph.goal}`)] : []),
+    ...block('상담 때 물어볼 점', asks.map((q, i) => `${i + 1}. ${q}`)),
+    SRC,
+  ].join('\n')
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
@@ -1765,17 +1811,86 @@ function TakeAway({ job, tasks, aiShare, freedText, top }) {
     setDone(true)
     setTimeout(() => setDone(false), 2500)
   }
+  const empty = (what, label, onClick) => (
+    <p className="take-empty">{what} 복사할 때는 빠져요. <button className="link inline" onClick={onClick}>{label}</button></p>
+  )
   return (
-    <section className="block" aria-labelledby="ta-h">
-      <h2 id="ta-h">상담사·잡케어에 가져갈 요약 <span className="opt">선택</span></h2>
-      <p className="desc">진단 요약과 NCS 능력단위 코드를 복사해요. 서버로 보내지 않고, 누구에게 줄지는 본인이 정해요. 회사에 공유하는 기능은 없어요.</p>
+    <section className="block take-wrap" aria-labelledby="ta-h" ref={boxRef}>
+      <h2 id="ta-h">상담에 가져갈 한 장 <span className="opt">선택</span></h2>
+      <p className="desc">아래 내용 그대로 복사돼요. 진단을 진행할수록 칸이 채워져요. 서버로 보내지 않고, 누구에게 줄지는 본인이 정해요. 회사에 공유하는 기능은 없어요.</p>
+      <article className="take">
+        <header className="take-head">
+          <h3>{job.jobNm} 진단 요약</h3>
+          <span>{date}</span>
+        </header>
+        <div className="take-row">
+          <h4>내 진단</h4>
+          <div className="take-body">
+            <dl className="take-nums">
+              <div><dt>AI가 거드는 일</dt><dd>{aiShare}%</dd></div>
+              <div><dt>사람 중심 일</dt><dd>{100 - aiShare}%</dd></div>
+              <div><dt>줄일 수 있는 시간</dt><dd>하루 약 {freedText}</dd></div>
+            </dl>
+            <p className="fine">기준: {basis}</p>
+            {ctx.text && (
+              <label className="take-opt">
+                <input type="checkbox" checked={withCtx} onChange={(e) => setWithCtx(e.target.checked)} />
+                <span>{ctx.example ? '예시 상황' : '내가 적은 상황'} 문장도 넣기</span>
+              </label>
+            )}
+            {withCtx && ctx.text && <p className="take-quote">{ctx.text}</p>}
+            <p><b>AI가 거드는 과업</b> {exposedText}</p>
+            <p><b>사람 중심 과업</b> {humanText}</p>
+          </div>
+        </div>
+        <div className="take-row">
+          <h4>먼저 볼 역량</h4>
+          <div className="take-body">
+            {orderText.length > 0
+              ? <ol className="take-list">{orderText.map((u) => <li key={u}>{u}</li>)}</ol>
+              : empty('아직 고르지 않았어요.', '내 역량 고르기', onOpenMatrix)}
+            {units.length > 0 && <p className="fine">NCS 능력단위: {unitsText}</p>}
+          </div>
+        </div>
+        <div className="take-row">
+          <h4>훈련과정</h4>
+          <div className="take-body">
+            {picks.length > 0
+              ? (
+                <ul className="take-courses">
+                  {picks.map((c) => <li key={c.title}><a href={c.titleLink} target="_blank" rel="noopener noreferrer">{c.title}</a> <span>{c.subTitle}, {fmtDate(c.traStartDate)} 개강</span></li>)}
+                </ul>
+              )
+              : empty('아직 찾지 않았어요.', '훈련과정 찾기', onOpenStay)}
+          </div>
+        </div>
+        <div className="take-row">
+          <h4>90일 계획 초안</h4>
+          <div className="take-body">
+            {planDone
+              ? (
+                <>
+                  <p><span className="tag ai">AI 작성</span> {planDone.summary}</p>
+                  <ul className="take-phases">
+                    {planDone.phases.map((ph) => <li key={ph.label}><b>{ph.label}</b><span>{ph.goal}</span></li>)}
+                  </ul>
+                </>
+              )
+              : empty('아직 만들지 않았어요.', '90일 계획 만들기', onOpenStay)}
+          </div>
+        </div>
+        <div className="take-row">
+          <h4>상담 때 물어볼 점</h4>
+          <div className="take-body">
+            <ol className="take-list">{asks.map((q) => <li key={q}>{q}</li>)}</ol>
+          </div>
+        </div>
+        <p className="take-src">{SRC}</p>
+      </article>
       <div className="actions">
         <button className="btn secondary" onClick={copy}>{done ? '복사했어요' : '요약 복사하기'}</button>
+        <span role="status" className="fine">{done ? '붙여 넣을 곳에서 붙여 넣기 하면 돼요.' : ''}</span>
       </div>
-      <details className="fold">
-        <summary>복사될 내용 보기</summary>
-        <pre className="takeaway">{text}</pre>
-      </details>
     </section>
   )
 }
