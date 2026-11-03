@@ -1099,7 +1099,8 @@ function PlanBuilder({ job, freed, courses, plan, competency, auto, onAuto, onDo
     setSt({ status: 'loading' })
     const list = (courses || []).slice(0, 6).map((c) => ({ id: `${c.trprId}-${c.trprDegr}`, title: c.title, org: c.subTitle, start: c.traStartDate }))
     try {
-      const { r, d } = await callApi('/api/plan', { job: job.jobNm, context: plan.ctxText || undefined, freedMin: Math.round(freed * 60), exposed: plan.exposed.slice(0, 12), human: plan.human.slice(0, 12),
+      // 줄어드는 시간은 화면(fmtHours)과 같은 5분 단위로 보낸다. 1분 단위로 보내 화면 '25분'과 계획 '24분'이 어긋났다(11/3 라이브 점검)
+      const { r, d } = await callApi('/api/plan', { job: job.jobNm, context: plan.ctxText || undefined, freedMin: Math.round((freed * 60) / 5) * 5, exposed: plan.exposed.slice(0, 12), human: plan.human.slice(0, 12),
         courses: list, adjacent: (job.adjacent || []).map((a) => ({ name: a.jobNm, exposure: a.exposure })), competency: competency.length ? competency : undefined }, 65)
       if (!r.ok || !d.ok || !Array.isArray(d.phases)) return setSt({ status: 'error', error: d.error || '계획을 만들지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', res: d, list, first: competency[0]?.name })
