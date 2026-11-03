@@ -104,7 +104,7 @@
 
 ## 11/2 기획안 약속 이행용 판정 3개 (순서를 지킬 것: 1번을 먼저)
 1번 재판정에 쓰는 100과업과 2번 검토 직업이 일부 겹친다. 2번은 AI 판정을 보여 주므로, 먼저 하면 1번이 블라인드가 아니게 된다.
-- [ ] **1. 새 표본 100과업 재판정 (약 30~40분, 추정)**: eval/labeler_new100_retest.html 을 크롬으로 연다. 10/27 판정과 같은 도구이고 순서만 다르다. 첫 판정 파일(eval/human_labels_new100.csv)은 열어 보지 않는다. 100개를 다 판정하면 'CSV 복사'를 눌러, 메모장에 붙여 넣고 eval/human_labels_new100_retest.csv 로 저장(인코딩 UTF-8).
-- [ ] **2. 기준선과 어긋난 직업 검토 (약 15~20분, 추정)**: eval/baseline_review.html. 직업 10개, 과업 86개. 틀렸다고 보는 과업만 '이 판정은 틀림'을 누르고, 직업마다 전체 평가를 고른다. '결과 내려받기' → eval/baseline_review_result.csv 로 저장.
-- [ ] **3. 훈련과정 관련도 판정 (약 10분, 추정)**: eval/course_relevance.html. 과정 32개를 관련 있음·일부 관련·관련 없음으로 고른다. 어느 경로에서 나온 과정인지는 일부러 보여 주지 않는다. '결과 내려받기' → eval/course_relevance_result.csv 로 저장.
-- 끝나면 "판정 3개 저장함"이라고 알려 주면 집계해 검증 결과 페이지에 반영한다.
+- [x] **1. 새 표본 100과업 재판정 (약 30~40분, 추정)**: eval/labeler_new100_retest.html 을 크롬으로 연다. 10/27 판정과 같은 도구이고 순서만 다르다. 첫 판정 파일(eval/human_labels_new100.csv)은 열어 보지 않는다. 100개를 다 판정하면 'CSV 복사'를 눌러, 메모장에 붙여 넣고 eval/human_labels_new100_retest.csv 로 저장(인코딩 UTF-8).
+- [x] **2. 기준선과 어긋난 직업 검토 (약 15~20분, 추정)**: eval/baseline_review.html. 직업 10개, 과업 86개. 틀렸다고 보는 과업만 '이 판정은 틀림'을 누르고, 직업마다 전체 평가를 고른다. '결과 내려받기' → eval/baseline_review_result.csv 로 저장.
+- [x] **3. 훈련과정 관련도 판정 (약 10분, 추정)**: eval/course_relevance.html. 과정 32개를 관련 있음·일부 관련·관련 없음으로 고른다. 어느 경로에서 나온 과정인지는 일부러 보여 주지 않는다. '결과 내려받기' → eval/course_relevance_result.csv 로 저장.
+- 완료(11/3~11/4): 세 결과 모두 집계해 검증 결과 페이지에 반영함. 보고서는 eval/retest_new100_report.md, eval/baseline_review_report.md, eval/course_relevance_report.md.

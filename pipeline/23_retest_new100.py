@@ -66,6 +66,14 @@ def report():
              f"노출로 본 과업 비율: 첫 판정 {fb.count('노출') / len(ids) * 100:.0f}%, 재판정 {sb.count('노출') / len(ids) * 100:.0f}%, AI {ai.count('노출') / len(ids) * 100:.0f}%.", "",
              f"## 노출 여부가 바뀐 과업 {len(flips)}개", ""]
     lines += [f"- {first[i]['job']}: {first[i]['label']} → {second[i]['label']} — {first[i]['task'][:70]}" for i in flips]
+    to_exp = sum(exp(second[i]["label"]) == "노출" for i in flips)
+    to_ai = sum(exp(second[i]["label"]) == exp(scored[i]["label"]) for i in flips)
+    stable = [i for i in ids if i not in flips]
+    stable_ai = sum(exp(first[i]["label"]) == exp(scored[i]["label"]) for i in stable)
+    lines += ["", f"바뀐 방향: 사람 → 노출 {to_exp}개, 노출 → 사람 {len(flips) - to_exp}개. 바뀐 과업 중 재판정이 AI와 같아진 것 {to_ai}개.",
+              f"두 번 모두 같게 본 과업 {len(stable)}개 중 AI와 노출 여부가 같은 것 {stable_ai}개({stable_ai / len(stable) * 100:.0f}%).",
+              "", "주의: 첫 판정과 재판정 사이에 판정자가 서비스를 만들며 AI 판정과 근거를 많이 봤다. 재판정이 AI 쪽으로 움직인 것은 그 영향일 수 있어 "
+              "'재판정 ↔ AI' 값은 성과로 쓰지 않는다. 공식 사람 비교는 AI 결과를 보기 전의 첫 판정(κ 0.51)을 유지한다."]
     lines += ["", "해석: 자기 일치도는 한 사람의 판정이 시간이 지나도 같은지를 본다. 사람끼리의 합의(2인 판정)를 대신하지 못하므로 κ 목표(0.6) 달성 근거로 쓰지 않는다(기획안 9쪽)."]
     REPORT.write_text("\n".join(lines), "utf-8")
     print("\n".join(lines[:9]))
