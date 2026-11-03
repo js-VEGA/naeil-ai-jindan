@@ -25,13 +25,39 @@ const CUT = { major: 1 / 2, assist: 1 / 4, human: 0, away: 0 }
 // 새 표본 100과업 검증(eval/new100_report.md): 사람과 AI의 노출 판정 비교. 화면에 숨기지 않는다.
 const CHECK = { n: 100, agree: 78, human: 28, ai: 38 }
 
+// 서버 함수 호출. 서버 제한시간(vercel.json maxDuration)보다 조금 길게 기다린 뒤 끊는다.
+// 왜: 네트워크가 멈추면 브라우저는 몇 분씩 기다려 '보통 3~7초' 기다림 화면이 끝나지 않는다(11/3 라이브 점검에서 157초 1건).
+// AbortController 는 진행 중인 fetch 를 취소하는 브라우저 기능이다. 취소되면 AbortError 가 난다
+async function callApi(url, body, sec) {
+  const ac = new AbortController()
+  const id = setTimeout(() => ac.abort(), sec * 1000)
+  try {
+    const r = await fetch(url, body === undefined ? { signal: ac.signal }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal })
+    const d = await r.json().catch(() => ({}))
+    return { r, d }
+  } finally {
+    clearTimeout(id)
+  }
+}
+const netError = (e) => (e?.name === 'AbortError' ? '응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.' : '인터넷 연결을 확인하고 다시 해 주세요.')
+
 const isTask = (t) => t.label !== '과업아님'
 const isExposed = (t) => t.label === 'E1' || t.label === 'E2'
 // AI 근거 문장에 가끔 섞이는 내부 라벨(E0/E1/E2)은 사용자에게 의미가 없어 풀어서 보여 준다
-// 'LLM'은 일반 사용자에게 낯선 말이라 '생성형 AI'로 바꿔 보인다(조사도 함께 맞춤: LLM이 → 생성형 AI가)
-const JOSA = { 이: '가', 은: '는', 을: '를', 과: '와', 가: '가', 는: '는', 를: '를', 와: '와' }
-const cleanReason = (s) => (s || '').replace(/\bE0\b/g, '사람 중심').replace(/\bE1\b/g, 'AI 단독').replace(/\bE2\b/g, 'AI+도구')
-  .replace(/LLM([이은을과가는를와])?/g, (_, j) => `생성형 AI${j ? JOSA[j] : ''}`)
+// 'LLM'은 일반 사용자에게 낯선 말이라 '생성형 AI'로 바꿔 보인다
+// 바꾼 낱말의 받침에 맞춰 뒤 조사도 고른다(LLM으로 → 생성형 AI로, E0로 → 사람 중심으로). 전수 점검에서 'AI으로'·'중심로'가 보여 고침(2026-11-03)
+const TERMS = { LLM: ['생성형 AI', false], E0: ['사람 중심', true], E1: ['AI 단독', true], E2: ['AI+도구', false] } // [보일 말, 받침 있음]
+const JOSA = [['이에요', '예요'], ['이며', '며'], ['이고', '고'], ['이나', '나'], ['이라', '라'], ['으로', '로'], ['이', '가'], ['은', '는'], ['을', '를'], ['과', '와']]
+const JOSA_RE = new RegExp(`\\b(LLM|E[012])\\b(${JOSA.flat().sort((a, b) => b.length - a.length).join('|')})?`, 'g')
+const cleanReason = (s) => (s || '').replace(JOSA_RE, (m, w, j, at, all) => {
+  const [word, batchim] = TERMS[w]
+  if (!j) return word
+  // '이' 뒤에 글자가 붙으면 주격이 아니라 '이다'(LLM이지만 → 생성형 AI지만)
+  if (j === '이' && /[가-힣]/.test(all[at + m.length] || '')) return word + (batchim ? '이' : '')
+  const pair = JOSA.find((p) => p.includes(j))
+  return word + pair[batchim ? 0 : 1]
+})
 // 이름 뒤 조사를 고르려고 받침을 본다. '일반행정공무원(조세, 관세 제외)'처럼 괄호로 끝나면 괄호 앞 글자로 읽는다
 const hasBatchim = (w) => { const c = w.replace(/\([^)]*\)$/, '').trim().slice(-1).charCodeAt(0) - 0xAC00; return !(c >= 0 && c < 11172 && c % 28 === 0) }
 // 과업 이름: 과업 문장의 첫 마디(쉼표·'하고' 앞)만. 전체 문장은 과업을 누르면 보인다
@@ -349,15 +375,14 @@ function AIFind({ jobs, onPick, busy }) {
     setSt({ status: 'loading' })
     try {
       // 같은 문장을 다시 찾으면 캐시로 바로 끝난다. 기다림 화면이 번쩍이고 사라지지 않게 최소 0.6초는 보여 준다
-      const [r] = await Promise.all([
-        fetch('/api/findjob', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: t }) }),
+      const [{ r, d }] = await Promise.all([
+        callApi('/api/findjob', { text: t }, 45),
         new Promise((ok) => { setTimeout(ok, reduceMotion() ? 0 : 600) }),
       ])
-      const d = await r.json().catch(() => ({}))
       if (!r.ok || !d.ok || !Array.isArray(d.picks)) return setSt({ status: 'error', error: d.error || '찾지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', picks: d.picks })
-    } catch {
-      setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    } catch (e) {
+      setSt({ status: 'error', error: netError(e) })
     }
   }
   useEffect(() => {
@@ -504,9 +529,7 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
     setCtx({ status: 'loading', text: context })
     const list = [...base, ...custom]
     try {
-      const r = await fetch('/api/context', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ job: job.jobNm, context, tasks: list.map((t) => ({ id: t.id, text: t.text, label: t.label, role: t.role })) }) })
-      const d = await r.json().catch(() => ({}))
+      const { r, d } = await callApi('/api/context', { job: job.jobNm, context, tasks: list.map((t) => ({ id: t.id, text: t.text, label: t.label, role: t.role })) }, 65)
       if (!r.ok || !d.ok || !Array.isArray(d.items)) return setCtx({ status: 'error', error: d.error || '다시 진단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setCtx({ status: 'done', text: context, example, read: d.read || [], items: Object.fromEntries(d.items.map((i) => [i.id, i])) })
       setView('mine')
@@ -518,8 +541,8 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
       // 기다리는 동안 다른 탭으로 옮겼으면 억지로 끌고 오지 않고 알림만 띄운다
       if (tabNow.current === 'me') go('result')
       else setToast({ text: `내 상황을 반영했어요. 바뀐 과업 ${n}개`, action: () => go('result') })
-    } catch {
-      setCtx({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    } catch (e) {
+      setCtx({ status: 'error', error: netError(e) })
     }
   }
   const tryExample = (text) => { setDraft(text); go('me'); runCtx(text, true) }
@@ -953,7 +976,8 @@ function Position({ jobs, job, compact }) {
     <section className={`card position${compact ? ' compact' : ''}`} aria-labelledby={`pos-h${compact ? '-c' : ''}`}>
       <h2 id={`pos-h${compact ? '-c' : ''}`} className="side-title">{list.length}개 직업 중 위치</h2>
       <p className="pos-big"><strong>{Math.round(me * 100)}%</strong> AI로 줄일 수 있는 과업 비율</p>
-      <p className="pos-sub">{list.length}개 직업 중 높은 쪽 {top}%{me < 0.5 ? ', 사람 몫 과업이 더 많은 직업이에요' : ''}</p>
+      {/* '높은 쪽 84%'는 낮은 직업인데 높아 보여 헷갈려서, 임금·만족도와 같은 상위/하위 표현으로 맞춘다(11/3 전수 점검) */}
+      <p className="pos-sub">{list.length}개 직업 중 {rankText(top)}{me < 0.5 ? ', 사람 몫 과업이 더 많은 직업이에요' : ''}</p>
       <svg className="hist" viewBox={`0 0 ${W} ${H + 20}`} role="img"
         aria-label={`${list.length}개 직업의 분포. ${job.jobNm}${hasBatchim(job.jobNm) ? '은' : '는'} ${mine * 10}~${mine * 10 + 10}% 구간이고, 이 구간에 ${bins[mine]}개 직업이 있어요.`}>
         {bins.map((n, i) => {
@@ -1075,15 +1099,13 @@ function PlanBuilder({ job, freed, courses, plan, competency, auto, onAuto, onDo
     setSt({ status: 'loading' })
     const list = (courses || []).slice(0, 6).map((c) => ({ id: `${c.trprId}-${c.trprDegr}`, title: c.title, org: c.subTitle, start: c.traStartDate }))
     try {
-      const r = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ job: job.jobNm, context: plan.ctxText || undefined, freedMin: Math.round(freed * 60), exposed: plan.exposed.slice(0, 12), human: plan.human.slice(0, 12),
-          courses: list, adjacent: (job.adjacent || []).map((a) => ({ name: a.jobNm, exposure: a.exposure })), competency: competency.length ? competency : undefined }) })
-      const d = await r.json().catch(() => ({}))
+      const { r, d } = await callApi('/api/plan', { job: job.jobNm, context: plan.ctxText || undefined, freedMin: Math.round(freed * 60), exposed: plan.exposed.slice(0, 12), human: plan.human.slice(0, 12),
+        courses: list, adjacent: (job.adjacent || []).map((a) => ({ name: a.jobNm, exposure: a.exposure })), competency: competency.length ? competency : undefined }, 65)
       if (!r.ok || !d.ok || !Array.isArray(d.phases)) return setSt({ status: 'error', error: d.error || '계획을 만들지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', res: d, list, first: competency[0]?.name })
       onDone(d)
-    } catch {
-      setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    } catch (e) {
+      setSt({ status: 'error', error: netError(e) })
     }
   }
   // 결론 카드에서 왔으면 훈련과정 조회가 끝난 뒤 바로 만든다. 같은 뜻의 버튼을 또 누르지 않게 한다
@@ -1148,13 +1170,11 @@ function RoomDetail({ job, t, w, h, setW, review, onReview, onUndo, onClose }) {
     if (objection.length < 5) return setSt({ status: 'error', error: '현장에서 어떻게 하는지 5자 이상 적어 주세요.' })
     setSt({ status: 'loading' })
     try {
-      const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ job: job.jobNm, task: t.text, label: t.label, role: t.role, reason: t.reason, objection }) })
-      const d = await r.json().catch(() => ({}))
+      const { r, d } = await callApi('/api/review', { job: job.jobNm, task: t.text, label: t.label, role: t.role, reason: t.reason, objection }, 45)
       if (!r.ok || !d.ok || !['E0', 'E1', 'E2'].includes(d.label)) return setSt({ status: 'error', error: d.error || '다시 판단하지 못했어요. 잠시 뒤 다시 해 주세요.' })
       setSt({ status: 'done', res: d })
-    } catch {
-      setSt({ status: 'error', error: '인터넷 연결을 확인하고 다시 해 주세요.' })
+    } catch (e) {
+      setSt({ status: 'error', error: netError(e) })
     }
   }
   return (
@@ -1326,14 +1346,13 @@ function CustomTask({ job, onAdd, count }) {
     if (task.length < 5) return setMsg('5자 이상 적어 주세요. 예: 월말 매출 자료를 정리해 보고서를 만든다')
     setBusy(true)
     try {
-      const r = await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job: job.jobNm, task }) })
-      const d = await r.json().catch(() => ({}))
+      const { r, d } = await callApi('/api/score', { job: job.jobNm, task }, 35)
       if (d.label === '과업아님') return setMsg('하는 일로 읽히지 않아요. “~를 한다”처럼 적어 주세요.')
       if (!r.ok || !d.ok || !['E0', 'E1', 'E2'].includes(d.label)) return setMsg(d.error || '판정하지 못했어요. 잠시 뒤 다시 해 주세요.')
       onAdd({ id: `custom-${Date.now()}`, custom: true, text: task, label: d.label, role: d.role, confidence: d.confidence, reason: d.reason, split: !!d.split })
       setText('')
-    } catch {
-      setMsg('인터넷 연결을 확인하고 다시 해 주세요.')
+    } catch (e) {
+      setMsg(netError(e))
     } finally {
       setBusy(false)
     }
@@ -1683,9 +1702,9 @@ function Courses({ keyword, ncs: jobNcs, aiFields, prefer, onLoaded, children })
   useEffect(() => {
     let alive = true
     setState({ loading: true })
-    fetch(`/api/courses?${q}&size=4`)
-      .then((r) => r.json())
-      .then((d) => { if (alive) { setState({ loading: false, ...d }); onLoaded?.(d.courses || [], prefer) } })
+    callApi(`/api/courses?${q}&size=4`, undefined, 20)
+      // 응답이 JSON 이 아니면(플랫폼 오류 화면) d 가 빈 객체라 '조회 안 됨'으로 본다
+      .then(({ d }) => { if (alive) { setState({ loading: false, ok: false, ...d }); onLoaded?.(d.courses || [], prefer) } })
       .catch(() => { if (alive) { setState({ loading: false, ok: false, courses: [] }); onLoaded?.([], prefer) } })
     return () => { alive = false }
   }, [q, prefer])

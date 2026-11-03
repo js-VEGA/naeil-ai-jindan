@@ -16,6 +16,13 @@ from pathlib import Path
 
 from haeyo import all_sentences
 
+# 고용24 '하는 일' 원문의 띄어쓰기·낱말 겹침 오류만 화면용으로 고친다(뜻은 그대로. 채점 입력 원본은 손대지 않는다).
+# 예: '원가 ,품질' → '원가, 품질', '준비한다 .' → '준비한다.', '필요한 필요한' → '필요한'(11/3 전수 점검)
+def tidy_src(s):
+    s = re.sub(r"\s+,\s*", ", ", s)
+    s = re.sub(r"\s+\.", ".", s)
+    return re.sub(r"([가-힣]{2,}) \1(?= )", r"\1", s)
+
 ROOT = Path(__file__).resolve().parent.parent
 PROC = ROOT / "data" / "processed"
 OUT = ROOT / "web" / "public" / "data" / "jobs"
@@ -74,7 +81,7 @@ def main():
             s = sc.get(t["task_id"])
             if s is None:
                 raise SystemExit(f"채점 결과 없음: {t['task_id']} → python pipeline/05_aggregate.py 다시 실행")
-            rows.append({"id": t["task_id"], "text": t["task"], "short": short.get(t["task_id"], ""), "label": s["label"], "role": s.get("role", ""),
+            rows.append({"id": t["task_id"], "text": tidy_src(t["task"]), "short": short.get(t["task_id"], ""), "label": s["label"], "role": s.get("role", ""),
                          # 근거는 AI가 해라체·메모체로 쓴 것이라 화면 말투에 맞춰 끝말만 바꾼다(채점 결과 원본은 그대로 둔다)
                          "confidence": s.get("confidence", ""), "reason": all_sentences(s.get("reason", "")),
                          "runs": s.get("runs", []), "split": bool(s.get("split")), "uncertain": bool(s.get("uncertain"))})

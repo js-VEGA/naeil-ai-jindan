@@ -688,7 +688,8 @@ button.cmp-row:active { background: var(--g-50); }
 
 /* 다듬기 */
 [tabindex='-1']:focus { outline: none; box-shadow: none; }
-.crumb button { min-height: 0; }
+/* 위치 표시줄 버튼은 높이 32px를 지킨다(0으로 덮어써 휴대폰에서 23px였다, 11/3 반응형 점검). '›'와 글자는 세로 가운데로 */
+.crumb li { display: inline-flex; align-items: center; }
 .block .chips { margin: 8px 0 4px; }
 .fold > .desc { margin-bottom: 4px; }
 .fold .wlist li:last-child { border-bottom: 0; }
