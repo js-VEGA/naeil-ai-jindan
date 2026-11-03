@@ -540,6 +540,7 @@ textarea::placeholder, input::placeholder { color: var(--g-500); }
 .pos-big { font-weight: 700; font-size: 1rem; color: var(--g-700); }
 .pos-big strong { font-size: 2.25rem; color: var(--p-600); letter-spacing: -.03em; margin-right: 6px; font-variant-numeric: tabular-nums; }
 .pos-sub { font-size: .92rem; color: var(--g-700); margin-top: 2px; }
+.pos-basis { font-size: .82rem; color: var(--g-600); }
 .hist { display: block; width: 100%; height: auto; margin: 16px 0 8px; overflow: visible; }
 .hist rect { fill: var(--g-200); transition: height .45s var(--ease), y .45s var(--ease); }
 .hist rect.on { fill: var(--p-500); }

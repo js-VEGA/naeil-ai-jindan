@@ -610,7 +610,7 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
             예전에는 상세를 고르기 전에도 오른쪽에 분포 그래프가 붙어 있어, 왼쪽 목록과 무관한 상자가 따라다녔다(11/2 사용자 지적) */}
         <div className="result-top">
           <Summary hours={hours} setHours={setHours} inPlan={inPlan} hOf={hOf} freed={freed} touched={Object.keys(weights).length > 0} onTune={() => go('me')} />
-          <div className="top-pos"><Position jobs={allJobs} job={job} compact /></div>
+          <div className="top-pos"><Position jobs={allJobs} job={job} compact mine={view === 'mine'} /></div>
         </div>
         <div className="result-grid" ref={gridRef}>
           <div className="result-main">
@@ -958,7 +958,7 @@ function Wage({ job }) {
 }
 
 // 492개 직업 중 이 직업의 위치: 'AI로 줄일 수 있는 과업 비율'(일반 진단)의 분포를 10% 구간 막대로 그리고, 이 직업이 든 구간을 강조한다
-function Position({ jobs, job, compact }) {
+function Position({ jobs, job, compact, mine: mineView }) {
   const list = (jobs || []).filter((j) => j.e != null)
   const me = job.exposure
   if (!list.length || me == null) return null
@@ -978,6 +978,8 @@ function Position({ jobs, job, compact }) {
       <p className="pos-big"><strong>{Math.round(me * 100)}%</strong> AI로 줄일 수 있는 과업 비율</p>
       {/* '높은 쪽 84%'는 낮은 직업인데 높아 보여 헷갈려서, 임금·만족도와 같은 상위/하위 표현으로 맞춘다(11/3 전수 점검) */}
       <p className="pos-sub">{list.length}개 직업 중 {rankText(top)}{me < 0.5 ? ', 사람 몫 과업이 더 많은 직업이에요' : ''}</p>
+      {/* 내 상황 반영 보기에서 옆 요약(내 상황 기준)과 숫자가 달라 모순처럼 보였다. 직업끼리는 같은 기준으로 비교해야 해서 값은 두고 기준을 밝힌다(11/3 점검) */}
+      {mineView && <p className="pos-sub pos-basis">다른 직업과 같은 일반 진단 기준이에요. 내 상황을 반영한 값은 <span className="nb">요약 카드에</span> 있어요.</p>}
       <svg className="hist" viewBox={`0 0 ${W} ${H + 20}`} role="img"
         aria-label={`${list.length}개 직업의 분포. ${job.jobNm}${hasBatchim(job.jobNm) ? '은' : '는'} ${mine * 10}~${mine * 10 + 10}% 구간이고, 이 구간에 ${bins[mine]}개 직업이 있어요.`}>
         {bins.map((n, i) => {
