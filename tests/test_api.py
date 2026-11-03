@@ -137,6 +137,16 @@ class PlanCompetency(unittest.TestCase):
     def setUp(self):
         plan._cache.d.clear()
 
+    def test_internal_terms_removed(self):
+        # 모델이 'courseId는 모두 null이에요' 같은 내부 용어를 옮겨 써도 화면 글에서는 그 문장만 빠진다(11/3 라이브 점검)
+        ans = {"data": {"summary": "기반을 다져요.", "phases": [{"label": "1~30일", "goal": "g", "steps": [{"text": "ID 카드 정리하기", "courseId": None}]}],
+                        "caution": "과정이 없어 courseId는 모두 null이에요. 25분은 추정치예요."}, "model": "m"}
+        with mock.patch.object(plan, "ask", return_value=ans):
+            st, out = call(plan.handler, self.BODY)
+        self.assertEqual(st, 200)
+        self.assertEqual(out["caution"], "25분은 추정치예요.")
+        self.assertEqual(out["phases"][0]["steps"][0]["text"], "ID 카드 정리하기")
+
     def test_order_goes_into_prompt(self):
         with mock.patch.object(plan, "ask", return_value=self.ANS) as ask:
             st, _ = call(plan.handler, {**self.BODY, "competency": self.UNITS})
