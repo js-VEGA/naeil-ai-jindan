@@ -115,7 +115,11 @@ async function run(browser, width, height, mobile) {
   await p.reload({ waitUntil: 'networkidle0' })
   await wait(400)
   must((await p.$$('.ex-btn')).length === 2, '예시 버튼이 2개가 아님')
-  must(await p.evaluate(() => document.querySelector('.ex-btn').getBoundingClientRect().bottom <= innerHeight), '예시 버튼이 첫 화면 밖에 있음')
+  // 순서: 시간 요약(AI를 활용하면 하루에) → 예시 상황 상자 → 과업별 진단(11/4 사용자 요청. 예전에는 예시 상자가 요약 위에 있었다)
+  must(await p.evaluate(() => {
+    const top = (s) => document.querySelector(s).getBoundingClientRect().top
+    return top('.summary') < top('.callout') && top('.callout') < top('.result-grid')
+  }), '요약 → 예시 상자 → 과업별 진단 순서가 아님')
   await noOverflow('예시 버튼')
   must(await click('.ex-btn', '다른 사람이'), '맡지 않는 일 예시 없음')
   await wait(1000)

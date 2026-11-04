@@ -594,7 +594,13 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
         )}
         {/* 다시 진단한 직후 가장 궁금한 건 '무엇이 왜 바뀌었나'라서 요약보다 위에 둔다 */}
         {ctx.status === 'done' && view === 'mine' && <CtxDiff ctx={ctx} tasks={tasks} before={measure(generalTasks)} after={measure(tasks)} onPick={showTask} />}
-        {/* 저장된 판정만 보고 지나치지 않게, 실시간 AI를 시험해 볼 입구를 첫 화면에 둔다(요약 아래에 있을 때는 PC 892px, 휴대폰 1,030px 아래였다) */}
+        {/* 넓은 화면은 두 층이다. 위층: 요약과 492개 중 위치를 같은 높이로. 아래층: 과업 목록과 상세(목록-상세).
+            예전에는 상세를 고르기 전에도 오른쪽에 분포 그래프가 붙어 있어, 왼쪽 목록과 무관한 상자가 따라다녔다(11/2 사용자 지적) */}
+        <div className="result-top">
+          <Summary hours={hours} setHours={setHours} inPlan={inPlan} hOf={hOf} freed={freed} touched={Object.keys(weights).length > 0} onTune={() => go('me')} />
+          <div className="top-pos"><Position jobs={allJobs} job={job} compact mine={view === 'mine'} /></div>
+        </div>
+        {/* 시간 요약이 먼저 보여야 해서(11/4 사용자 요청) 예시 상황 입구는 요약과 과업별 진단 사이에 둔다. 먼저 위쪽에 두었을 때는 첫 화면에서 버튼이 바로 보였지만 요약이 아래로 밀렸다 */}
         {ctx.status !== 'done' && (
           <div className="callout">
             <p className="callout-title">일하는 곳에 따라 결과가 달라요</p>
@@ -606,12 +612,6 @@ function Plan({ job, allJobs, onBack, onPickJob }) {
             </div>
           </div>
         )}
-        {/* 넓은 화면은 두 층이다. 위층: 요약과 492개 중 위치를 같은 높이로. 아래층: 과업 목록과 상세(목록-상세).
-            예전에는 상세를 고르기 전에도 오른쪽에 분포 그래프가 붙어 있어, 왼쪽 목록과 무관한 상자가 따라다녔다(11/2 사용자 지적) */}
-        <div className="result-top">
-          <Summary hours={hours} setHours={setHours} inPlan={inPlan} hOf={hOf} freed={freed} touched={Object.keys(weights).length > 0} onTune={() => go('me')} />
-          <div className="top-pos"><Position jobs={allJobs} job={job} compact mine={view === 'mine'} /></div>
-        </div>
         <div className="result-grid" ref={gridRef}>
           <div className="result-main">
             {/* '먼저 내 예상 해보기'는 10/30 MVP 점검에서 뺐다(기획안에 없고 결과 화면에 모드를 하나 더 만들어서) */}
